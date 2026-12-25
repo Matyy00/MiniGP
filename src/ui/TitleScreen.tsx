@@ -21,7 +21,7 @@ const rows = [
   ["Gaz", "W / ↑", "RT / R2 lub A"],
   ["Hamulec / wsteczny", "S / ↓", "LT / L2 lub B"],
   ["Skręt", "A D / ← →", "Lewa gałka / krzyżak"],
-  ["Drift", "Spacja", "RB / R1"],
+  ["Drift", "Spacja", "A / Krzyżyk (lub R1)"],
   ["OVERTAKE z zapasu", "Shift", "X"],
   ["Użyj przedmiotu", "E / Enter", "LB / L1"],
   ["Patrz w tył", "Q", "Y"],
@@ -91,7 +91,8 @@ function MenuDialog({ mode, onClose, ...prefs }: Preferences & { mode: Panel; on
             <div className="drive-tips">
               <p className="touch-note"><b>Ekran dotykowy.</b> Przesuń palec z gazu na drift i z powrotem. Dotknij przedmiotu lub wskaźnika OT, aby go użyć.</p>
               <p><b>Start.</b> Wciśnij gaz tuż przed zgaśnięciem świateł. Zbyt wczesne dodanie gazu spowalnia start.</p>
-              <p><b>Drift.</b> Trzymaj Spację lub RB i skręcaj. Krótka kontra poszerza łuk, dłuższa przenosi drift na drugą stronę. Puść przycisk, żeby odpalić OVERTAKE.</p>
+              <p><b>Drift.</b> Trzymaj Spację lub A (Krzyżyk) i skręcaj. Krótka kontra poszerza łuk, dłuższa przenosi drift na drugą stronę. Puść przycisk, żeby odpalić OVERTAKE.</p>
+              <p><b>Gaz na padzie.</b> Najlepiej R2 / RT. Jeśli wozisz się na A (Krzyżyk), drift startuje w momencie wciśnięcia — puść i wciśnij ponownie albo użyj R1.</p>
               <p><b>Kanistry.</b> Każdy zwiększa prędkość maksymalną o 0,5%. Po trafieniu oponą wypada jedna trzecia zapasu, zaokrąglona w górę. Możesz ją odzyskać.</p>
               <p><b>Przedmioty.</b> Zwykłą oponę możesz rzucić za siebie, przytrzymując widok do tyłu.</p>
             </div>

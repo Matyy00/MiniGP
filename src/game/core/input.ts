@@ -204,8 +204,9 @@ class InputManager {
       if (Math.abs(steer) > Math.abs(out.steer)) out.steer = clamp(steer, -1, 1);
       out.throttle = Math.max(out.throttle, val(7), btn[0] ? 1 : 0);
       out.brake = Math.max(out.brake, val(6), btn[1] ? 1 : 0);
-      out.drift ||= !!btn[5];
-      out.driftPressed ||= edge(5);
+      // drift: A (Xbox) / Krzyżyk (PlayStation, przycisk 0). R1 zostaje jako zapas.
+      out.drift ||= !!(btn[0] || btn[5]);
+      out.driftPressed ||= edge(0) || edge(5);
       out.itemPressed ||= edge(4);
       out.otPressed ||= edge(2);
       out.lookBack ||= !!btn[3];

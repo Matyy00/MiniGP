@@ -252,7 +252,7 @@ export function Hud({ race, track, onPause }: { race: RaceView; track: TrackDef;
             <div className="race-tip">Tunel aerodynamiczny</div>
           ) : !touch && h.time < 9 && h.time > 2.2 && !h.otActive && h.phase === "racing" && (
             <div className="race-tip">
-              <Glyph k="Spacja" pad="RB" />
+              <Glyph k="Spacja" pad="A" />
               <span>Trzymaj drift przez szykanę. Puść, aby użyć OT.</span>
             </div>
           )}
