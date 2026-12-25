@@ -88,9 +88,11 @@ export function TrackSelect({
             </NavButton>
           ))}
         </div>
-        <div className="track-more" data-above={more.above || undefined} data-below={more.below || undefined}>
-          <ChevronDown size={15} /> {TRACKS.length} torów — przewiń, aby zobaczyć wszystkie
-        </div>
+        {(more.above || more.below) && (
+          <div className="track-more" data-above={more.above || undefined} data-below={more.below || undefined}>
+            <ChevronDown size={15} /> {TRACKS.length} torów — przewiń, aby zobaczyć wszystkie
+          </div>
+        )}
         </div>
         <aside className="selected-track">
           <div className="route-graphic"><TrackMap id={track.id} /></div>
