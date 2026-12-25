@@ -175,7 +175,7 @@ export class RaceView implements GameView {
     this.post.sunColor = th.sunColor;
     this.post.sunDir = th.sunDir;
     this.post.saturation = th.saturation + 0.05;
-    this.post.bloom = th.night ? 0.98 : 0.84;
+    this.post.bloom = th.night ? 1.0 : 0.9;
     this.scene.add(this.visual.group, this.scenery.group, this.smoke.points, this.sparks.points, this.skids.mesh);
 
     const hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.8);
@@ -185,16 +185,18 @@ export class RaceView implements GameView {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -55;
-    sc.right = sc.top = 55;
+    // ciaśniejszy frustum cienia = ostrzejszy texel przy tej samej mapie 2048²
+    sc.left = sc.bottom = -42;
+    sc.right = sc.top = 42;
     sc.near = 1;
-    sc.far = 260;
+    sc.far = 240;
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = -0.00023;
     this.sun.shadow.normalBias = 0.031;
-    this.sun.shadow.radius = 2.6;
-    this.sun.shadow.blurSamples = 12;
-    this.scene.add(hemi, rim, this.sun, this.sun.target);
+    // delikatne światło "odbite" od trawy — modeluje dół auta i bandy
+    const bounce = new THREE.DirectionalLight(th.grass[0], th.night ? 0.24 : 0.32);
+    bounce.position.set(0.2, -1, 0.15);
+    this.scene.add(hemi, rim, this.sun, this.sun.target, bounce);
 
     // flara słońca – widoczna tylko gdy kamera patrzy w stronę światła
     const flareColor = new THREE.Color(th.sunColor).multiplyScalar(th.night ? 1.25 : 1.9);

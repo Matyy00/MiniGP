@@ -79,16 +79,16 @@ export class ReplayView implements GameView {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -60;
-    sc.right = sc.top = 60;
+    sc.left = sc.bottom = -46;
+    sc.right = sc.top = 46;
     sc.near = 1;
-    sc.far = 280;
+    sc.far = 260;
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = -0.00023;
     this.sun.shadow.normalBias = 0.031;
-    this.sun.shadow.radius = 2.6;
-    this.sun.shadow.blurSamples = 12;
-    this.scene.add(hemi, rim, this.sun, this.sun.target);
+    const bounce = new THREE.DirectionalLight(th.grass[0], th.night ? 0.24 : 0.32);
+    bounce.position.set(0.2, -1, 0.15);
+    this.scene.add(hemi, rim, this.sun, this.sun.target, bounce);
 
     for (const c of data.cars) {
       const car = new CarModel(teamById(c.teamId), driverById(c.driverId));

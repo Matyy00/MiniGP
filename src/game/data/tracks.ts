@@ -2,7 +2,8 @@ export type TreeKind = "oak" | "tall" | "pine" | "sakura" | "palm" | "bush" | "t
 export type LandmarkType =
   | "ferris" | "bull" | "sphere" | "casino" | "arch" | "footbridge" | "sign" | "turbines"
   | "lighthouse" | "yas" | "yachts" | "banking" | "flags" | "torii" | "balloon"
-  | "solar" | "pagoda" | "tower";
+  | "solar" | "pagoda" | "tower"
+  | "windmill" | "chalet" | "church" | "greatwall" | "christ" | "fort" | "derrick" | "lantern";
 
 export interface Theme {
   sky: [string, string, string];
@@ -109,6 +110,7 @@ export const TRACKS: TrackDef[] = [
       { type: "banking", at: 0.56, side: -1, dist: 34 },
       { type: "flags", at: 0.0, side: 1, dist: 8 },
       { type: "arch", at: 0.07, side: 1, dist: 0 },
+      { type: "church", at: 0.79, side: -1, dist: 74 },
     ],
   },
   {
@@ -131,6 +133,7 @@ export const TRACKS: TrackDef[] = [
       { type: "casino", at: 0.245, side: -1, dist: 22 },
       { type: "yachts", at: 0.75, side: 1, dist: 30 },
       { type: "yachts", at: 0.66, side: -1, dist: 30 },
+      { type: "church", at: 0.46, side: 1, dist: 58 },
     ],
   },
   {
@@ -150,6 +153,7 @@ export const TRACKS: TrackDef[] = [
       { type: "footbridge", at: 0.3, side: 1, dist: 0 },
       { type: "flags", at: 0.97, side: -1, dist: 6 },
       { type: "balloon", at: 0.5, side: -1, dist: 70 },
+      { type: "church", at: 0.63, side: -1, dist: 66 },
     ],
   },
   {
@@ -170,6 +174,8 @@ export const TRACKS: TrackDef[] = [
     landmarks: [
       { type: "arch", at: 0.105, side: 1, dist: 0 },
       { type: "balloon", at: 0.25, side: -1, dist: 90 },
+      { type: "chalet", at: 0.55, side: -1, dist: 46 },
+      { type: "church", at: 0.86, side: 1, dist: 72 },
     ],
   },
   {
@@ -191,6 +197,8 @@ export const TRACKS: TrackDef[] = [
     landmarks: [
       { type: "ferris", at: 0.985, side: -1, dist: 40 },
       { type: "torii", at: 0.25, side: 1, dist: 0 },
+      { type: "lantern", at: 0.08, side: 1, dist: 13 },
+      { type: "lantern", at: 0.61, side: -1, dist: 15 },
     ],
   },
   {
@@ -211,6 +219,7 @@ export const TRACKS: TrackDef[] = [
     landmarks: [
       { type: "balloon", at: 0.2, side: -1, dist: 60 },
       { type: "flags", at: 0.02, side: 1, dist: 6 },
+      { type: "christ", at: 0.42, side: -1, dist: 120 },
     ],
     celebration: "crowd",
   },
@@ -231,6 +240,9 @@ export const TRACKS: TrackDef[] = [
     landmarks: [
       { type: "bull", at: 0.12, side: 1, dist: 18 },
       { type: "balloon", at: 0.75, side: -1, dist: 80 },
+      { type: "chalet", at: 0.34, side: -1, dist: 28 },
+      { type: "chalet", at: 0.57, side: 1, dist: 40 },
+      { type: "church", at: 0.88, side: -1, dist: 64 },
     ],
   },
   {
@@ -253,6 +265,8 @@ export const TRACKS: TrackDef[] = [
       { type: "turbines", at: 0.45, side: -1, dist: 90 },
       { type: "lighthouse", at: 0.92, side: -1, dist: 45 },
       { type: "flags", at: 0.98, side: 1, dist: 6 },
+      { type: "windmill", at: 0.17, side: -1, dist: 52 },
+      { type: "windmill", at: 0.68, side: 1, dist: 68 },
     ],
   },
   {
@@ -297,6 +311,7 @@ export const TRACKS: TrackDef[] = [
       { type: "yas", at: 0.66, side: 1, dist: 0 },
       { type: "yachts", at: 0.72, side: -1, dist: 40 },
       { type: "yachts", at: 0.64, side: -1, dist: 45 },
+      { type: "fort", at: 0.31, side: -1, dist: 78 },
     ],
     celebration: "fireworks",
   },
@@ -322,6 +337,7 @@ export const TRACKS: TrackDef[] = [
       { type: "solar", at: 0.36, side: -1, dist: 78 },
       { type: "flags", at: 0.0, side: 1, dist: 6 },
       { type: "balloon", at: 0.63, side: -1, dist: 70 },
+      { type: "fort", at: 0.76, side: -1, dist: 62 },
     ],
     celebration: "fireworks",
   },
@@ -347,6 +363,8 @@ export const TRACKS: TrackDef[] = [
       { type: "pagoda", at: 0.66, side: -1, dist: 46 },
       { type: "footbridge", at: 0.24, side: 1, dist: 0 },
       { type: "balloon", at: 0.86, side: -1, dist: 66 },
+      { type: "greatwall", at: 0.14, side: -1, dist: 86 },
+      { type: "lantern", at: 0.52, side: 1, dist: 14 },
     ],
   },
   {
@@ -371,6 +389,8 @@ export const TRACKS: TrackDef[] = [
       { type: "flags", at: 0.0, side: -1, dist: 7 },
       { type: "balloon", at: 0.72, side: -1, dist: 78 },
       { type: "arch", at: 0.05, side: 1, dist: 0 },
+      { type: "derrick", at: 0.45, side: -1, dist: 52 },
+      { type: "derrick", at: 0.85, side: 1, dist: 66 },
     ],
   },
 ];

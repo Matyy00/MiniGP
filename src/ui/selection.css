@@ -169,6 +169,7 @@
 .race-options button[aria-pressed="true"] { color: #111930; background: white; }
 .race-options button:focus { outline: 2px solid #ff3f50; outline-offset: 1px; }
 .track-body { display: flex; flex: 1; gap: 3vw; min-height: 0; }
+.track-column { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
 .track-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   /* 13 torów nie mieści się w dwóch rzędach — wiersze muszą mieć własną
@@ -176,9 +177,29 @@
   grid-template-rows: none;
   grid-auto-rows: minmax(clamp(84px, 13.5vh, 150px), 1fr);
   align-content: start;
-  scroll-padding-block: 4px;
+  scroll-padding-block: 12px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   gap: clamp(9px, 1vw, 18px);
+  padding-bottom: 4px;
 }
+.track-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  font-size: clamp(10px, .82vw, 14px);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #9db3d6;
+  opacity: .55;
+  transition: opacity .2s, color .2s;
+}
+.track-more[data-below] { color: #e6f0ff; opacity: .95; animation: more-nudge 1.6s ease-in-out infinite; }
+.track-more svg { rotate: 0deg; }
+.track-more[data-above]:not([data-below]) svg { rotate: 180deg; }
+@keyframes more-nudge { 0%, 100% { translate: 0 0; } 50% { translate: 0 3px; } }
 .track-grid::-webkit-scrollbar { width: 9px; }
 .track-grid::-webkit-scrollbar-thumb { border-radius: 999px; background: #9bb9e666; }
 .track-grid::-webkit-scrollbar-thumb:hover { background: #b9d2f7aa; }
@@ -212,7 +233,7 @@
 }
 .gp-tile div { position: absolute; bottom: 6%; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; color: #ffd76b; }
 .gp-tile div svg { width: min(1.08vw, 1.7vh); height: auto; }
-.selected-track { display: flex; flex-direction: column; width: 21.5vw; padding-block: .3vh; gap: 2vh; }
+.selected-track { display: flex; flex-direction: column; width: 21.5vw; padding-block: .3vh; gap: 2vh; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .route-graphic {
   position: relative;
   min-height: 0;

@@ -21,9 +21,27 @@ export function useMenuNav(ref: RefObject<HTMLElement | null>, options: Options 
     const openedAt = performance.now();
     const items = () =>
       [...(ref.current?.querySelectorAll<HTMLElement>("[data-nav]") ?? [])].filter((el) => el.offsetParent !== null);
+    // Przewijamy tylko listę, w której leży element — i to zawsze o tyle, by
+    // kafelek był widoczny w CAŁOŚCI (samo scrollIntoView({block:"nearest"})
+    // nie rusza listy, gdy element jest przycięty przy krawędzi).
+    const reveal = (el: HTMLElement) => {
+      const box = el.closest<HTMLElement>("[data-scroll]");
+      if (!box) {
+        el.scrollIntoView({ block: "center", inline: "nearest" });
+        return;
+      }
+      const pad = 10;
+      const r = el.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      let delta = 0;
+      if (r.bottom > b.bottom - pad) delta = r.bottom - b.bottom + pad;
+      else if (r.top < b.top + pad) delta = r.top - b.top - pad;
+      if (Math.abs(delta) > 0.5) box.scrollBy({ top: delta, behavior: "smooth" });
+    };
     const focus = (el: HTMLElement | undefined) => {
-      el?.focus({ preventScroll: true });
-      el?.scrollIntoView({ block: "nearest" });
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      reveal(el);
     };
     focus(ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? items()[0]);
 

@@ -1,8 +1,8 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TRACKS, trackById } from "../game/data/tracks";
 import { teamById } from "../game/data/teams";
 import { driverById } from "../game/data/drivers";
-import { ChevronLeft, ChevronsRight, Star, Timer } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronsRight, Star, Timer } from "lucide-react";
 import { trackArt } from "./trackArt";
 import { formatTime } from "../game/core/math";
 import { BigButton, Header, Hints, NavButton } from "./common";
@@ -20,7 +20,23 @@ export function TrackSelect({
   onBack: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   useMenuNav(ref, { onBack });
+  const [more, setMore] = useState({ above: false, below: false });
+  useEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const update = () =>
+      setMore({ above: el.scrollTop > 6, below: el.scrollTop + el.clientHeight < el.scrollHeight - 6 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, []);
   const track = trackById(sel.trackId);
   const team = teamById(sel.teamId);
   const driver = driverById(sel.driverId);
@@ -59,7 +75,8 @@ export function TrackSelect({
         </div>
       </div>
       <div className="track-body">
-        <div className="track-grid scroll-thin">
+        <div className="track-column">
+        <div ref={grid} data-scroll className="track-grid scroll-thin">
           {TRACKS.map((t, i) => (
             <NavButton key={t.id} autoFocusNav={t.id === sel.trackId} aria-pressed={t.id === sel.trackId}
               onFocus={() => onChange({ trackId: t.id })} onClick={() => onStart(t.id)}
@@ -70,6 +87,10 @@ export function TrackSelect({
               <div aria-label={`Trudność: ${t.difficulty} z 3`}>{[1, 2, 3].map(level => <Star key={level} strokeWidth={2.5} fill={level <= t.difficulty ? "currentColor" : "none"} opacity={level <= t.difficulty ? 1 : 0.48} />)}</div>
             </NavButton>
           ))}
+        </div>
+        <div className="track-more" data-above={more.above || undefined} data-below={more.below || undefined}>
+          <ChevronDown size={15} /> {TRACKS.length} torów — przewiń, aby zobaczyć wszystkie
+        </div>
         </div>
         <aside className="selected-track">
           <div className="route-graphic"><TrackMap id={track.id} /></div>

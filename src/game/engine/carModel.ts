@@ -442,6 +442,8 @@ export class CarModel {
   );
   private throwing: ThrowArm;
   private resting: THREE.Mesh;
+  private brakeMat: THREE.MeshStandardMaterial;
+  private brakeGlow = 0;
 
   constructor(public team: Team, public driver: Driver) {
     this.distant = new THREE.Mesh(cachedGeo(`far-${team.id}-${driver.id}`, () => distantCar(team, driver)),
@@ -513,6 +515,21 @@ export class CarModel {
     cockpitMesh.castShadow = true;
     this.chassis.add(cockpitMesh);
 
+    // tarcze hamulcowe i zaciski — widoczne przez szprychy, świecą przy hamowaniu
+    this.brakeMat = new THREE.MeshStandardMaterial({
+      color: "#2c2f36", metalness: 0.65, roughness: 0.42, emissive: new THREE.Color("#ff4a12"), emissiveIntensity: 0.12,
+    });
+    const brakes = new THREE.Mesh(cachedGeo("brake-discs", () => mergeGeometries([
+      ...([[WHEELS.front.x, WHEELS.front.z, 0.27], [WHEELS.rear.x, WHEELS.rear.z, 0.31]] as [number, number, number][])
+        .flatMap(([x, z, r]) => [1, -1].map((s) => {
+          const disc = new THREE.CylinderGeometry(r, r, 0.045, 20).rotateZ(Math.PI / 2).translate(s * x * 0.9, r, z);
+          const caliper = new THREE.BoxGeometry(0.1, r * 1.5, r * 0.55).translate(s * x * 0.82, r + r * 0.35, z - r * 0.55);
+          return mergeGeometries([disc, caliper])!;
+        })),
+    ])!), this.brakeMat);
+    brakes.castShadow = false;
+    this.chassis.add(brakes);
+
     for (const [key, cfg] of Object.entries(WHEELS)) {
       const geo = cachedGeo(`wheel-${key}-${team.id}`, () => wheelGeometry(cfg.r, cfg.w, team.wheelStripe, team.accent));
       for (const s of [1, -1]) {
@@ -563,6 +580,8 @@ export class CarModel {
     this.helmet.rotation.y += (-a.steer * 0.32 - lift * (a.toss?.backward ? 0.93 : 0.23) - this.helmet.rotation.y) * k;
     this.helmet.rotation.x = -lift * 0.17;
     this.helmet.rotation.z = this.roll * 1.6 - lift * 0.21;
+    this.brakeGlow += ((a.braking && Math.abs(a.speed) > 11 ? 1.9 : 0.12) - this.brakeGlow) * Math.min(1, dt * 7);
+    this.brakeMat.emissiveIntensity = this.brakeGlow;
     this.shadow.position.y = 0.068 - a.hop;
     this.spill.visible = a.braking || a.boost;
     if (this.spill.visible) {
@@ -594,6 +613,7 @@ export class CarModel {
 
   dispose() {
     this.throwing.dispose();
+    this.brakeMat.dispose();
     this.spill.material.dispose();
     this.haloMat.dispose();
     (this.rain.material as THREE.Material).dispose();

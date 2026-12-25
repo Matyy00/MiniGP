@@ -29,6 +29,8 @@ function skyDome(model: TrackModel) {
     panorama: { value: panorama },
     horizon: { value: th.backdrop.snow ? 0.065 : th.backdrop.kind === "mountains" ? 0.196 : 0.299 },
     day: { value: th.night || model.def.id === "emirates" || model.def.id === "brazil" ? 0 : 1 },
+    city: { value: th.backdrop.kind === "city" ? 1 : 0 },
+    moon: { value: th.night ? 1 : 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -39,33 +41,87 @@ function skyDome(model: TrackModel) {
       void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: /* glsl */ `
       uniform vec3 top, mid, hor, sunCol, sunDir;
-      uniform float clouds, time, night, horizon, day;
+      uniform float clouds, time, night, horizon, day, city, moon;
       uniform sampler2D panorama;
       varying vec3 vDir;
+
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float h31(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+
+      // trzy warstwy gwiazd: drobny pył, średnie i kilka jasnych z migotaniem
+      float starField(vec3 d, float t) {
+        float sum = 0.0;
+        for (int k = 0; k < 3; k++) {
+          float scale = k == 0 ? 190.0 : k == 1 ? 340.0 : 620.0;
+          float thr = k == 0 ? 0.9915 : k == 1 ? 0.9955 : 0.9982;
+          vec3 p = d * scale;
+          vec3 cell = floor(p);
+          float r = h31(cell + float(k) * 17.0);
+          if (r > thr) {
+            float dist = length(p - (cell + 0.5));
+            float tw = 0.55 + 0.45 * sin(t * (1.2 + r * 9.0) + r * 47.0);
+            float bright = (r - thr) * (k == 2 ? 260.0 : 120.0);
+            sum += smoothstep(0.62, 0.0, dist) * tw * (0.35 + bright);
+          }
+        }
+        return sum;
+      }
+
       void main() {
         vec3 d = normalize(vDir);
-        float h = max(d.y, 0.0);
-        vec3 col = mix(hor, mid, smoothstep(0.0, 0.17, h));
-        col = mix(col, top, smoothstep(0.14, 0.65, h));
+        float h = d.y;
+
+        // gradient nieba + przyziemna mgiełka
+        vec3 col = mix(hor, mid, smoothstep(-0.02, 0.21, h));
+        col = mix(col, top, smoothstep(0.14, 0.8, h));
+        float haze = 1.0 - smoothstep(-0.03, 0.19, h);
+        col = mix(col, hor * 1.04, haze * 0.55);
+
         float sun = max(dot(d, sunDir), 0.0);
-        float azimuth = atan(d.x, d.z) * 0.63662;
-        vec2 uv = vec2(azimuth + 0.54 + time * 0.00064 * smoothstep(0.28, 0.68, h), horizon + h * 1.14);
-        vec3 sky = textureLod(panorama, uv, 0.7).rgb;
-        sky = mix(hor, sky, smoothstep(-0.035, 0.09, d.y));
-        float cloud = smoothstep(0.08, 0.8, sky.r);
-        vec3 lit = mix(sky, mix(mid, hor, cloud), 0.05 + clouds * 0.15);
-        vec3 dusk = mix(col, hor, cloud * clouds * 0.68);
-        col = mix(col, mix(dusk, lit, day), 1.0 - smoothstep(0.72, 1.0, uv.y));
-        col += sunCol * (pow(sun, 1350.0) * 4.0 + pow(sun, 20.0) * 0.34) * (1.0 - night * 0.75);
+        float up = smoothstep(-0.09, 0.05, sunDir.y);
+        // ciepła poświata po stronie słońca
+        col += sunCol * pow(sun, 2.4) * 0.075 * up * (1.0 - smoothstep(0.0, 0.55, h));
+        col += sunCol * pow(sun, 26.0) * 0.34 * up;
+        col += sunCol * pow(sun, 1800.0) * 5.2 * up;
+
+        // chmury: panorama w dwóch warstwach, z podświetloną krawędzią od słońca
+        float az = atan(d.x, d.z) * 0.15915494 + 0.5;
+        float v = clamp(h * 0.92 + 0.08, 0.0, 1.0);
+        vec2 uvA = vec2(az * 1.7 + 0.08 + time * 0.00042, 1.0 - v * 0.8);
+        vec2 uvB = vec2(az * 3.3 + 0.41 - time * 0.00075, 1.0 - v * 1.3 - 0.11);
+        float cA = texture2D(panorama, uvA).r;
+        float cB = texture2D(panorama, uvB).r;
+        float cover = clamp((cA * 0.72 + cB * 0.4) * (0.45 + clouds * 1.25) - 0.16, 0.0, 1.0);
+        float mask = smoothstep(0.0, 0.1, h) * (1.0 - smoothstep(0.66, 0.98, h) * 0.4);
+        float amt = cover * mask;
+        vec3 cloudLit = mix(hor * 1.06, mid * 1.16, 0.42);
+        cloudLit += sunCol * pow(sun, 7.0) * (0.55 + 0.5 * cB);
+        cloudLit = mix(cloudLit * 0.24, cloudLit, 0.26 + 0.74 * day);
+        // nocą chmury łapią światło księżyca
+        cloudLit += vec3(0.42, 0.5, 0.72) * night * (0.05 + 0.12 * cA);
+        col = mix(col, cloudLit, amt * (0.62 + 0.38 * clouds));
+
         if (night > 0.5) {
-          vec2 g = floor(vec2(azimuth,h) * 250.0);
-          col += vec3(0.9) * step(0.997, h21(g)) * smoothstep(0.08, 0.3, h);
+          col += vec3(0.95, 0.97, 1.0) * starField(d, time) * night * (1.0 - amt * 0.85) * smoothstep(-0.02, 0.16, h);
+          // Droga Mleczna
+          vec3 mwN = normalize(vec3(0.36, 0.52, -0.78));
+          float band = exp(-pow(dot(d, mwN) * 3.4, 2.0));
+          float grain = texture2D(panorama, vec2(az * 4.0, h * 4.0)).r;
+          col += vec3(0.5, 0.58, 0.95) * band * (0.07 + 0.22 * grain) * night * (1.0 - amt * 0.7);
+          // księżyc z halo
+          vec3 moonDir = normalize(vec3(-sunDir.x, 0.34, -sunDir.z));
+          float md = max(dot(d, moonDir), 0.0);
+          col += vec3(1.0, 0.98, 0.92) * smoothstep(0.9994, 0.9997, md) * 3.4 * moon;
+          col += vec3(0.78, 0.85, 1.0) * pow(md, 240.0) * 0.6 * moon;
+          col += vec3(0.42, 0.55, 0.95) * pow(md, 14.0) * 0.09 * moon;
+          // łuna miasta przy horyzoncie
+          col += vec3(1.0, 0.52, 0.26) * city * 0.2 * exp(-max(h, 0.0) * 15.0) * night * (1.0 - amt * 0.5);
         }
+
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
   return { mesh, uniforms };
@@ -905,6 +961,180 @@ export function buildScenery(
         for (let a = 0; a < 8; a++) {
           const ang = (a / 8) * Math.PI * 2;
           mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 5), white, g, Math.cos(ang) * 7.1, 51.5, Math.sin(ang) * 7.1);
+        }
+        break;
+      }
+      case "windmill": {
+        // holenderski wiatrak: ceglany kadłub, drewniana czapa i obracające się śmigła
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 15 });
+        const brick = std("#c8ad91", { roughness: 0.88 });
+        const wood = std("#6a4a30", { roughness: 0.72 });
+        const capMat = std("#3d2e22", { roughness: 0.62, metalness: 0.12 });
+        const sail = std("#f2e9d6", { roughness: 0.82, side: THREE.DoubleSide });
+        mesh(new THREE.CylinderGeometry(2.6, 3.8, 13, 8), brick, g, 0, 6.5, 0);
+        mesh(new THREE.CylinderGeometry(2.85, 2.6, 1.2, 8), wood, g, 0, 13.3, 0);
+        mesh(new THREE.SphereGeometry(2.9, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), capMat, g, 0, 13.7, 0);
+        mesh(new THREE.BoxGeometry(1.1, 1.7, 0.7), wood, g, 0, 0.85, 3.6);
+        mesh(new THREE.BoxGeometry(1.1, 1.1, 0.16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.4, 0.7) }), g, 0, 6.2, 3.1, false);
+        const hub = new THREE.Group();
+        hub.position.set(0, 13.6, 3.1);
+        g.add(hub);
+        mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 8).rotateX(Math.PI / 2), wood, hub);
+        for (let a = 0; a < 4; a++) {
+          const blade = new THREE.Group();
+          blade.rotation.z = (a / 4) * Math.PI * 2;
+          hub.add(blade);
+          mesh(new THREE.BoxGeometry(1.35, 15, 0.14), sail, blade, 0, 8, 0, false);
+          for (let k = 1; k < 5; k++) mesh(new THREE.BoxGeometry(1.35, 0.14, 0.2), wood, blade, 0, k * 3, 0.12, false);
+        }
+        updaters.push((t) => (hub.rotation.z = t * 0.55));
+        break;
+      }
+      case "chalet": {
+        // alpejski drewniany dom: kamienny parter, balkon z kwiatami, stromy dach
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 13 });
+        const stoneC = std("#ded8cc", { roughness: 0.9 });
+        const timber = std("#8a5a34", { roughness: 0.82 });
+        const roofC = std("#4d3324", { roughness: 0.6 });
+        const litWin = new THREE.MeshStandardMaterial({ color: "#2a3346", roughness: 0.14, metalness: 0.35, emissive: "#ffb257", emissiveIntensity: 0.55 });
+        mesh(new THREE.BoxGeometry(9.4, 2.4, 7.2), stoneC, g, 0, 1.2, 0);
+        mesh(new THREE.BoxGeometry(9.2, 3.1, 7), timber, g, 0, 3.95, 0);
+        const roofM = mesh(new THREE.ConeGeometry(7.4, 3.6, 4, 1), roofC, g, 0, 7.3, 0);
+        roofM.rotation.y = Math.PI / 4;
+        roofM.scale.set(1, 1, 0.84);
+        mesh(new THREE.BoxGeometry(10, 0.2, 1.5), timber, g, 0, 5.4, 4.05);
+        for (let k = 0; k < 9; k++) mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), timber, g, -4.5 + k * 1.12, 5.9, 4.6);
+        mesh(new THREE.BoxGeometry(10, 0.14, 0.14), timber, g, 0, 6.3, 4.6);
+        for (const lx of [-2.7, 0.2, 2.9]) mesh(new THREE.BoxGeometry(1.3, 1.2, 0.1), litWin, g, lx, 4.1, 3.56, false);
+        mesh(new THREE.BoxGeometry(1.5, 2.2, 0.12), timber, g, 0, 2.3, 3.6);
+        for (const lx of [-5.1, 5.1]) mesh(new THREE.BoxGeometry(0.8, 0.5, 0.5), std("#d8443a", { roughness: 0.8 }), g, lx, 5.35, 4.5, false);
+        mesh(new THREE.BoxGeometry(1.5, 2.2, 1.5), stoneC, g, 3.3, 5.5, -0.6);
+        break;
+      }
+      case "church": {
+        // wiejski kościół: nawa, wieża z zegarem i iglica
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 16 });
+        const wall = std("#e9e3d6", { roughness: 0.88 });
+        const slate = std("#4a5567", { roughness: 0.72 });
+        const gold2 = std("#d8b158", { metalness: 0.7, roughness: 0.3 });
+        mesh(new THREE.BoxGeometry(16, 6, 9), wall, g, 0, 3, 0);
+        const roof = mesh(new THREE.CylinderGeometry(0.001, 6.6, 3.4, 4, 1), slate, g, 0, 7.6, 0);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.6, 1, 1);
+        mesh(new THREE.BoxGeometry(5.4, 14, 5.4), wall, g, -9.4, 7, 0);
+        mesh(new THREE.BoxGeometry(6, 0.5, 6), slate, g, -9.4, 14.2, 0);
+        mesh(new THREE.ConeGeometry(4.2, 6.5, 4, 1), slate, g, -9.4, 17.6, 0).rotation.y = Math.PI / 4;
+        mesh(new THREE.BoxGeometry(0.22, 1.5, 0.22), gold2, g, -9.4, 21.2, 0);
+        mesh(new THREE.BoxGeometry(0.9, 0.22, 0.22), gold2, g, -9.4, 21.6, 0);
+        const clock = mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.16, 16), std("#f7f3e8", { roughness: 0.5 }), g, -9.4, 11.6, 2.78, false);
+        clock.rotation.x = Math.PI / 2;
+        for (const lx of [-4.4, -1, 2.4]) mesh(new THREE.BoxGeometry(1.6, 3, 0.14), new THREE.MeshStandardMaterial({
+          color: "#3a2f46", roughness: 0.1, metalness: 0.4, emissive: "#ffb257", emissiveIntensity: 0.7,
+        }), g, lx, 3.4, 4.6, false);
+        break;
+      }
+      case "greatwall": {
+        // chiński mur: kamienne przęsła z blankami i wieża strażnicza
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 30 });
+        const stoneW = std("#b8ab92", { roughness: 0.93 });
+        const stoneD = std("#8f8370", { roughness: 0.95 });
+        const segs = 16;
+        for (let k = 0; k < segs; k++) {
+          const px = (k - (segs - 1) / 2) * 4.8;
+          const rise = 2.4 + Math.sin((k / (segs - 1)) * Math.PI) * 3.6;
+          mesh(new THREE.BoxGeometry(4.9, 4.6 + rise, 3.4), stoneW, g, px, (4.6 + rise) / 2, 0);
+          for (let c = -1; c <= 1; c++) mesh(new THREE.BoxGeometry(1.15, 1.15, 0.7), stoneW, g, px + c * 1.55, 4.6 + rise + 0.55, 1.45);
+          mesh(new THREE.BoxGeometry(4.9, 0.24, 0.5), stoneD, g, px, 2.4 + rise * 0.4, 1.7, false);
+        }
+        mesh(new THREE.BoxGeometry(7.2, 11, 7.2), stoneW, g, -segs * 2.55, 5.5, 0);
+        mesh(new THREE.BoxGeometry(7.8, 0.5, 7.8), stoneD, g, -segs * 2.55, 11.2, 0);
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), stoneW, g, -segs * 2.55 + Math.cos(ang) * 3.3, 11.7, Math.sin(ang) * 3.3);
+        }
+        mesh(new THREE.BoxGeometry(2.6, 3.4, 0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.2, 0.4) }), g, -segs * 2.55, 5.4, 3.7, false);
+        break;
+      }
+      case "christ": {
+        // Chrystus Odkupiciel na wzgórzu — brazylijska ikona
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 26 });
+        const rock = std("#6b7a5a", { roughness: 0.98 });
+        const soap = std("#e9e7de", { roughness: 0.62 });
+        const hill = mesh(new THREE.ConeGeometry(19, 16, 11, 1), rock, g, 0, 8, 0);
+        hill.rotation.y = 0.4;
+        mesh(new THREE.BoxGeometry(5.4, 7, 5.4), std("#cdc8b8", { roughness: 0.8 }), g, 0, 19.5, 0);
+        mesh(new THREE.CylinderGeometry(1.9, 3.1, 13, 10), soap, g, 0, 29.5, 0);
+        mesh(new THREE.BoxGeometry(18, 1.5, 2.4), soap, g, 0, 33.4, 0);
+        for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(2.2, 1.5, 2.4), soap, g, sx * 9, 33.4, 0);
+        mesh(new THREE.SphereGeometry(1.25, 14, 10), soap, g, 0, 36.4, 0);
+        mesh(new THREE.BoxGeometry(1.6, 1.9, 1.2), soap, g, 0, 35.1, 0);
+        break;
+      }
+      case "fort": {
+        // pustynny fort z basztami — Bahrajn/ZEA
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 22 });
+        const sand = std("#cdb289", { roughness: 0.92 });
+        const sandD = std("#a98f6a", { roughness: 0.94 });
+        mesh(new THREE.BoxGeometry(19, 5.4, 15), sand, g, 0, 2.7, 0);
+        for (let k = -8; k <= 8; k += 2) {
+          mesh(new THREE.BoxGeometry(1.1, 1.2, 1), sand, g, k, 6.2, 7.2);
+          mesh(new THREE.BoxGeometry(1.1, 1.2, 1), sand, g, k, 6.2, -7.2);
+        }
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          mesh(new THREE.CylinderGeometry(2.4, 2.9, 8, 10), sandD, g, sx * 9.5, 4, sz * 7.5);
+          mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.9, 10), sand, g, sx * 9.5, 8.4, sz * 7.5);
+          mesh(new THREE.ConeGeometry(3.1, 2.6, 10, 1), sandD, g, sx * 9.5, 10, sz * 7.5);
+        }
+        mesh(new THREE.BoxGeometry(3.2, 3.6, 0.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.12, 0.1, 0.08) }), g, 0, 1.8, 7.6, false);
+        for (let k = 0; k < 4; k++) mesh(new THREE.BoxGeometry(1, 2.2, 0.5), sandD, g, -6 + k * 4, 3.4, 7.55, false);
+        break;
+      }
+      case "derrick": {
+        // teksańska wieża wiertnicza i kiwon — klimat Teksasu
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 16 });
+        const steelR = std("#5d636d", { metalness: 0.55, roughness: 0.45 });
+        const rust = std("#8d4d2a", { roughness: 0.7 });
+        const H = 26;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          const leg = mesh(new THREE.BoxGeometry(0.3, H, 0.3), steelR, g, sx * 3.1, H / 2, sz * 3.1);
+          leg.rotation.z = -sx * 0.055;
+          leg.rotation.x = sz * 0.055;
+        }
+        for (let k = 1; k < 10; k++) {
+          const y = (k / 10) * H;
+          const r = 3.1 * (1 - (k / 10) * 0.45);
+          for (const rot of [0, Math.PI / 2]) mesh(new THREE.BoxGeometry(r * 2, 0.14, 0.14), steelR, g, 0, y, 0).rotation.y = rot;
+        }
+        mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), rust, g, 0, H + 0.6, 0);
+        const beam = new THREE.Group();
+        beam.position.set(8, 0, 0);
+        g.add(beam);
+        mesh(new THREE.BoxGeometry(7.4, 0.62, 0.6), rust, beam, 0, 3.4, 0);
+        mesh(new THREE.BoxGeometry(1.5, 2.6, 1.7), rust, beam, -2, 1.3, 0);
+        mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), steelR, beam, 3.2, 1.7, 0);
+        updaters.push((t) => (beam.rotation.z = Math.sin(t * 1.7) * 0.1));
+        break;
+      }
+      case "lantern": {
+        // rząd japońskich latarni kami-dōrō
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 10 });
+        const stoneL = std("#a9a49a", { roughness: 0.92 });
+        const glowL = new THREE.MeshStandardMaterial({ color: "#b9b2a4", roughness: 0.85, emissive: "#ffab4d", emissiveIntensity: 0.9 });
+        for (let k = 0; k < 5; k++) {
+          const px = (k - 2) * 3.6;
+          mesh(new THREE.CylinderGeometry(0.52, 0.66, 1.5, 6), stoneL, g, px, 0.75, 0);
+          mesh(new THREE.BoxGeometry(1.5, 0.22, 1.5), stoneL, g, px, 1.6, 0);
+          mesh(new THREE.BoxGeometry(1.05, 0.95, 1.05), glowL, g, px, 2.2, 0, false);
+          mesh(new THREE.ConeGeometry(1.2, 0.8, 4, 1), stoneL, g, px, 2.95, 0).rotation.y = Math.PI / 4;
+          mesh(new THREE.SphereGeometry(0.16, 8, 6), stoneL, g, px, 3.45, 0);
         }
         break;
       }

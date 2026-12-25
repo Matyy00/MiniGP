@@ -108,6 +108,14 @@ export function floodlights(parent: THREE.Group, poles: THREE.Matrix4[], night: 
   const face = new THREE.PlaneGeometry(2.35, 0.84).translate(0, 0, 0.205).rotateX(0.63).translate(0, 8.34, 2.12);
   batch(parent, face, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1, 1, 1).multiplyScalar(night ? 4.2 : 1.16) }), poles, false);
   if (night) {
+    // widoczne smugi światła spod lamp (addytywne, tanie, ładnie łapią bloom)
+    const beam = new THREE.ConeGeometry(8.5, 26, 16, 1, true)
+      .rotateX(Math.PI * 0.63)
+      .translate(0, 8.1, 2.3);
+    batch(parent, beam, new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.42, 0.62, 1.0), transparent: true, opacity: 0.055,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    }), poles, false);
     const pool = new THREE.PlaneGeometry(22, 29).rotateX(-Math.PI / 2).translate(0, 0.105, 11.4);
     const glow = new THREE.MeshBasicMaterial({
       color: "#72b1ff", map: softDotTexture(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0.16, depthWrite: false,
