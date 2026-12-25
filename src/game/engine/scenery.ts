@@ -241,6 +241,138 @@ export function buildScenery(
     }
   }
 
+  // ---------------- charakterystyczny horyzont toru (klimat z plakatu)
+  {
+    const bd = th.backdrop;
+    const feature = bd.feature;
+    if (feature) {
+      const fog = C(th.fog[0]);
+      const mix = (c: THREE.ColorRepresentation, amt: number) => new THREE.Color(c).lerp(fog, amt);
+      const flat = (c: THREE.Color) =>
+        new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide });
+      const farR = extent + 1380;
+
+      // ostre turnie alpejskie ze śniegiem / zaokrąglone, mgliste wzgórza krasowe
+      if (feature === "alps" || feature === "karst") {
+        const segs = 190;
+        const layers = 6;
+        const pos: number[] = [];
+        const col: number[] = [];
+        const idx: number[] = [];
+        const rock = mix(bd.color, 0.4);
+        const snow = mix("#f5faff", 0.2);
+        const R = farR + (feature === "alps" ? 0 : 140);
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const w = i === segs ? 0 : a;
+          const nz = fbm(Math.cos(w) * 9 + 41, Math.sin(w) * 9 + 77);
+          const sharp = feature === "alps" ? Math.pow(nz, 1.4) * 2.4 : 0.5 + nz * 0.9;
+          const top = -25 + bd.height * (0.8 + sharp);
+          for (let l = 0; l < layers; l++) {
+            const t = l / (layers - 1);
+            const y = -45 + (top + 45) * t;
+            const rr = R + (1 - t) * -100;
+            pos.push(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr);
+            const snowy = feature === "alps" && t > 0.62;
+            const c = (snowy ? snow : rock).clone().multiplyScalar(0.9 + fbm(i * 0.5, l * 1.3) * 0.2);
+            col.push(c.r, c.g, c.b);
+          }
+        }
+        for (let i = 0; i < segs; i++)
+          for (let l = 0; l < layers - 1; l++) {
+            const a = i * layers + l;
+            idx.push(a, a + layers, a + 1, a + 1, a + layers, a + layers + 1);
+          }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx);
+        group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+      }
+
+      // stożek wulkanu ze śnieżną czapą (Fuji nad aleją kwitnących wiśni)
+      if (feature === "fuji") {
+        const a = Math.PI * 0.74;
+        const h = Math.max(260, bd.height * 3.2);
+        const r = h * 1.5;
+        const baseY = -40;
+        const px = cx + Math.cos(a) * farR;
+        const pz = cz + Math.sin(a) * farR;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 52, 1, true), flat(mix(bd.color, 0.46)));
+        cone.position.set(px, baseY + h / 2, pz);
+        const capH = h * 0.36;
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(r * (capH / h) * 1.015, capH * 1.01, 52, 1, true),
+          flat(mix("#f7fbff", 0.16)),
+        );
+        cap.position.set(px, baseY + h - capH / 2, pz);
+        group.add(cone, cap);
+      }
+
+      // teksańskie płaskowyże
+      if (feature === "mesa") {
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2 + rnd() * 0.45;
+          const R = extent + 640 + rnd() * 520;
+          const h = bd.height * (0.75 + rnd() * 1.15);
+          const rad = h * (1.5 + rnd() * 1.1);
+          const mesa = new THREE.Mesh(
+            new THREE.CylinderGeometry(rad * 0.84, rad, h, 13, 1, true),
+            flat(mix("#a97742", 0.42).multiplyScalar(0.88 + rnd() * 0.24)),
+          );
+          mesa.position.set(cx + Math.cos(a) * R, -14 + h / 2, cz + Math.sin(a) * R);
+          group.add(mesa);
+        }
+      }
+
+      // palmy i piniowy las przy torze — domykają pierwszy plan jak na plakacie
+      if (feature === "palms" || feature === "forest") {
+        const palm = feature === "palms";
+        const geo = palm
+          ? mergeGeometries([
+              colored(new THREE.CylinderGeometry(0.3, 0.62, 9.5, 6), "#3b2b1c", [0, 4.75, 0], [0.06, 0, 0.07]),
+              ...Array.from({ length: 7 }, (_, i) => {
+                const a = (i / 7) * Math.PI * 2;
+                return colored(
+                  new THREE.BoxGeometry(0.42, 0.16, 6.6),
+                  i % 2 ? "#1f5033" : "#27643d",
+                  [Math.cos(a) * 3.1, 9.6, Math.sin(a) * 3.1],
+                  [0, -a, 0.34],
+                );
+              }),
+            ])!
+          : mergeGeometries([
+              colored(new THREE.CylinderGeometry(0.42, 0.66, 4.2, 5), "#33281a", [0, 2.1, 0]),
+              colored(new THREE.ConeGeometry(3.4, 9.5, 7), "#1d4830", [0, 8.4, 0]),
+              colored(new THREE.ConeGeometry(2.5, 7.4, 7), "#25583a", [0, 13.2, 0]),
+            ])!;
+        const count = palm ? 110 : 260;
+        const inst = new THREE.InstancedMesh(
+          geo,
+          new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, fog: true }),
+          count,
+        );
+        inst.castShadow = false;
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
+        const sc = new THREE.Vector3();
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + rnd() * 0.16;
+          const R = extent + (palm ? 45 : 40) + rnd() * (palm ? 210 : 300);
+          const x = cx + Math.cos(a) * R;
+          const z = cz + Math.sin(a) * R;
+          const s = (palm ? 0.85 : 0.75) + rnd() * (palm ? 0.7 : 0.9);
+          q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+          sc.set(s, s * (0.9 + rnd() * 0.3), s);
+          m.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.6, z), q, sc);
+          inst.setMatrixAt(k, m);
+        }
+        group.add(inst);
+      }
+    }
+  }
+
   /** Ustawia grupę przy torze: lokalna oś +Z patrzy na tor. */
   const beside = (at: number, side: number, dist: number) => {
     const s = at * model.length;

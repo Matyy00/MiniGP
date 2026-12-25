@@ -21,7 +21,14 @@ export interface Theme {
   trees: { kinds: TreeKind[]; density: number; near: number };
   foliage: string[];
   buildings?: "monaco" | "favela" | "vegas" | "modern" | "village";
-  backdrop: { kind: "hills" | "mountains" | "city" | "dunes"; color: string; height: number; snow?: boolean };
+  backdrop: {
+    kind: "hills" | "mountains" | "city" | "dunes";
+    color: string;
+    height: number;
+    snow?: boolean;
+    /** charakterystyczny element horyzontu — ma dawać klimat jak na plakacie toru */
+    feature?: "alps" | "fuji" | "karst" | "mesa" | "palms" | "forest";
+  };
   night: boolean;
   clouds: number;
   hills: number;
@@ -105,6 +112,7 @@ export const TRACKS: TrackDef[] = [
       sunDir: [0.55, 0.62, 0.2], sunColor: "#ffe7bd",
       trees: { kinds: ["oak", "tall", "tall", "oak", "bush", "cypress"], density: 1.25, near: 0.8 },
       crowd: ["#e3141f", "#e3141f", "#e3141f", "#ffffff", "#1f9d55", "#ffd23f"],
+      backdrop: { kind: "hills", color: "#4f8f6a", height: 60, feature: "forest" },
     }),
     elevation: [[0, 0], [0.3, 1.5], [0.6, -1.5], [0.85, 0]],
     items: [0.19, 0.44, 0.68, 0.87], boosts: [0.06, 0.77],
@@ -126,7 +134,7 @@ export const TRACKS: TrackDef[] = [
       grass: ["#7cba55", "#6dab49"], verge: "paved", barrier: "armco", gravel: false,
       hemi: ["#d9ecff", "#8a8470", 1.4],
       trees: { kinds: ["palm", "palm", "oak", "bush"], density: 0.45, near: 0.3 },
-      buildings: "monaco", backdrop: { kind: "mountains", color: "#7a9a82", height: 130 }, hills: 3,
+      buildings: "monaco", backdrop: { kind: "mountains", color: "#7a9a82", height: 130, feature: "palms" }, hills: 3,
     }),
     elevation: [[0, 2], [0.07, 3], [0.22, 12], [0.3, 10], [0.36, 6], [0.43, 1], [0.55, 1], [0.7, 1.2], [0.92, 1.5]],
     tunnel: [0.445, 0.565],
@@ -150,6 +158,7 @@ export const TRACKS: TrackDef[] = [
       fog: ["#c8d9e8", 170, 900], grass: ["#58a843", "#4b9a39"],
       trees: { kinds: ["oak", "oak", "bush"], density: 0.6, near: 0.25 },
       buildings: "village", hills: 5,
+      backdrop: { kind: "hills", color: "#5f8f6a", height: 56, feature: "forest" },
     }),
     elevation: [[0, 0], [0.25, 2], [0.5, -1], [0.75, 1.5]],
     items: [0.14, 0.36, 0.63, 0.86], boosts: [0.27, 0.71],
@@ -172,7 +181,7 @@ export const TRACKS: TrackDef[] = [
       grass: ["#4d9636", "#43882f"],
       trees: { kinds: ["pine", "pine", "pine", "oak"], density: 1.9, near: 0.75 },
       foliage: ["#1f5d34", "#2a6e3a", "#347a3c", "#1c5230"],
-      backdrop: { kind: "mountains", color: "#41675a", height: 90 }, hills: 16,
+      backdrop: { kind: "mountains", color: "#41675a", height: 90, feature: "forest" }, hills: 16,
     }),
     // La Source w dół, potem stromy podjazd Eau Rouge / Raidillon aż do Les Combes
     elevation: [[0, 3.2], [0.03, 2.5], [0.05, 2.1], [0.075, 7.6], [0.115, 9.6], [0.2, 13], [0.28, 17], [0.4, 10], [0.55, 1], [0.7, -8], [0.85, -3], [0.95, 1.4]],
@@ -194,7 +203,7 @@ export const TRACKS: TrackDef[] = [
       sky: ["#4a8ee0", "#9fcdf5", "#ffe6ee"], fog: ["#f1dbe6", 170, 900], sunColor: "#fff0e6",
       grass: ["#69b845", "#5aa83b"],
       trees: { kinds: ["sakura", "sakura", "oak", "pine", "bush"], density: 1.05, near: 0.6 },
-      backdrop: { kind: "mountains", color: "#6b86a8", height: 120, snow: true },
+      backdrop: { kind: "mountains", color: "#6b86a8", height: 120, snow: true, feature: "fuji" },
       buildings: "village",
     }),
     elevation: [[0, 2], [0.15, -1.5], [0.3, 0], [0.41, 2], [0.55, 5], [0.68, 4], [0.8, 2], [0.92, 3]],
@@ -219,7 +228,7 @@ export const TRACKS: TrackDef[] = [
       hemi: ["#ffd9c2", "#5f6d3f", 1.3], fog: ["#f2b998", 170, 900], clouds: 0.55,
       grass: ["#6fae36", "#629f2f"],
       trees: { kinds: ["palm", "oak", "bush", "oak"], density: 0.7, near: 0.45 },
-      buildings: "favela", backdrop: { kind: "mountains", color: "#7b5f86", height: 85 }, hills: 12,
+      buildings: "favela", backdrop: { kind: "mountains", color: "#7b5f86", height: 85, feature: "palms" }, hills: 12,
       crowd: ["#ffdf00", "#009c3b", "#ffdf00", "#002776", "#ffffff", "#009c3b"],
     }),
     elevation: [[0, 4], [0.09, -3], [0.33, -6], [0.45, 2], [0.6, -2], [0.8, -3], [0.9, 3]],
@@ -241,7 +250,7 @@ export const TRACKS: TrackDef[] = [
       sky: ["#1c6ad6", "#62aef0", "#dff3ff"], fog: ["#c3e2fa", 260, 1300], grass: ["#68bd3b", "#58ad31"],
       trees: { kinds: ["pine", "pine", "oak", "bush"], density: 0.8, near: 0.35 },
       foliage: ["#2f7a34", "#3c8d38", "#276d33", "#4a9e36"],
-      backdrop: { kind: "mountains", color: "#5f7fa8", height: 230, snow: true }, hills: 14, buildings: "village",
+      backdrop: { kind: "mountains", color: "#5f7fa8", height: 230, snow: true, feature: "alps" }, hills: 14, buildings: "village",
       crowd: ["#ff8a1f", "#ff8a1f", "#e3141f", "#ffffff", "#1c2659", "#ffd23f"],
     }),
     elevation: [[0, 0], [0.11, 2], [0.26, 14], [0.37, 12], [0.52, 6], [0.72, 4], [0.9, 0]],
@@ -313,7 +322,7 @@ export const TRACKS: TrackDef[] = [
       hemi: ["#c9b3ff", "#8a6b4a", 1.45], fog: ["#9a679d", 170, 950],
       grass: ["#e0b57a", "#d6aa6f"], verge: "paved", barrier: "tecpro", gravel: false,
       trees: { kinds: ["palm", "palm", "bush"], density: 0.45, near: 0.45 }, foliage: ["#2f8a4a", "#48a055"],
-      buildings: "modern", backdrop: { kind: "city", color: "#4a2d63", height: 80 }, hills: 2,
+      buildings: "modern", backdrop: { kind: "city", color: "#4a2d63", height: 80, feature: "palms" }, hills: 2,
       clouds: 0.3,
     }),
     elevation: [[0, 0]],
@@ -341,7 +350,7 @@ export const TRACKS: TrackDef[] = [
       kerb: ["#e3141f", "#f7f7f7"], barrier: "tecpro", gravel: true,
       trees: { kinds: ["palm", "palm", "tuft", "bush"], density: 0.65, near: 0.5 },
       foliage: ["#3f7a48", "#4f8d52", "#356b40", "#5c9a58"],
-      backdrop: { kind: "dunes", color: "#5c4630", height: 26 }, hills: 7, buildings: "modern",
+      backdrop: { kind: "dunes", color: "#5c4630", height: 26, feature: "palms" }, hills: 7, buildings: "modern",
       crowd: ["#e3141f", "#ffffff", "#0f7a3d", "#111318", "#c8a86c", "#e3141f"],
     }),
     elevation: [[0, 0], [0.18, 1.5], [0.42, -0.8], [0.66, 1.8], [0.86, 0]],
@@ -367,7 +376,7 @@ export const TRACKS: TrackDef[] = [
       grass: ["#5ba34c", "#4f9540"], road: "#4d5158",
       trees: { kinds: ["oak", "tall", "bush", "sakura"], density: 0.95, near: 0.6 },
       foliage: ["#2f7a3c", "#3d8f45", "#276a36", "#4aa04d"],
-      backdrop: { kind: "hills", color: "#6d8578", height: 46 }, hills: 6, buildings: "village",
+      backdrop: { kind: "hills", color: "#6d8578", height: 46, feature: "karst" }, hills: 6, buildings: "village",
       crowd: ["#e6222d", "#ffcf3f", "#e6222d", "#f6f1e6", "#1a1d24"],
     }),
     elevation: [[0, 0.5], [0.12, -1], [0.3, 1.2], [0.55, 0.2], [0.78, 1.6], [0.92, 0.4]],
@@ -394,7 +403,7 @@ export const TRACKS: TrackDef[] = [
       grass: ["#9aa851", "#89a043"], road: "#4a4e57",
       trees: { kinds: ["oak", "oak", "bush", "tuft"], density: 0.8, near: 0.45 },
       foliage: ["#6f8f36", "#7fa03c", "#5f7d30", "#8fae48"],
-      backdrop: { kind: "hills", color: "#8b9468", height: 72 }, hills: 9, buildings: "village",
+      backdrop: { kind: "hills", color: "#8b9468", height: 72, feature: "mesa" }, hills: 9, buildings: "village",
       crowd: ["#d8232a", "#ffffff", "#1b3d8f", "#ffcf3f", "#d8232a", "#0b1220"],
     }),
     elevation: [[0, 0], [0.06, 9.5], [0.17, 11], [0.3, 3], [0.48, -1.5], [0.63, 2.5], [0.82, 1], [0.93, 0.4]],
