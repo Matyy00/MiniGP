@@ -243,6 +243,25 @@
 }
 .route-graphic svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 10px #d1e9ff50); }
 .route-details { animation: option-reveal .22s ease-out backwards; }
+.signature-corners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .28em .5em;
+  margin: -.2em 0 .6em;
+  font-size: clamp(10px, .82vw, 14px);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.signature-corners span { color: #8fa7cc; width: 100%; letter-spacing: .16em; }
+.signature-corners b {
+  font-weight: 800;
+  color: #eef4ff;
+  background: #1b2c4dcc;
+  border-left: 2px solid #e3141f;
+  padding: .18em .5em .22em;
+  border-radius: 3px;
+}
 .route-details h2 { font-size: clamp(19px, 2.27vw, 40px); line-height: 1; letter-spacing: -.018em; margin: .23em 0 .5em; }
 .route-details p { line-height: 1.42; color: #e2eafa; font-size: clamp(13px, min(1.1vw, 1.9vh), 18px); }
 .lap-record { margin: 1.8vh 0 .45vh; font-size: clamp(13px, 1.05vw, 18px); display: flex; align-items: center; gap: .48em; }

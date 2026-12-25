@@ -55,6 +55,8 @@ export interface TrackDef {
   boosts: number[];
   grandstands: [number, 1 | -1][];
   landmarks: Landmark[];
+  /** kultowe zakręty: nazwa + pozycja na okrążeniu (0..1) — tablice przy torze i spis w menu */
+  signature?: { at: number; name: string }[];
   /** feta po przekroczeniu mety przez lidera: fajerwerki albo szał trybun */
   celebration?: "fireworks" | "crowd";
 }
@@ -96,6 +98,7 @@ const theme = (o: Partial<Theme>): Theme => {
 export const TRACKS: TrackDef[] = [
   {
     id: "italy", name: "Crown Park GP", circuit: "Parkowe szykany", difficulty: 1,
+    signature: [{ at: 0.845, name: "Parabolica" }, { at: 0.648, name: "Ascari" }, { at: 0.114, name: "Curva Grande" }, { at: 0.442, name: "Lesmo" }],
     description: "Świątynia prędkości w królewskim parku. Długie proste i podstępne szykany.",
     halfWidth: 8.5, runoff: 6,
     theme: theme({
@@ -115,6 +118,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "monaco", name: "Azure Bay GP", circuit: "Port i tunel", difficulty: 3,
+    signature: [{ at: 0.059, name: "Sainte Dévote" }, { at: 0.26, name: "Loews" }, { at: 0.613, name: "Tabac" }, { at: 0.87, name: "Rascasse" }],
     description: "Wąskie uliczki, tunel, port pełen jachtów. Tu liczy się precyzja.",
     halfWidth: 7, runoff: 2.2,
     theme: theme({
@@ -138,6 +142,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "britain", name: "Cloudfield GP", circuit: "Szybkie łuki", difficulty: 2,
+    signature: [{ at: 0.049, name: "Abbey" }, { at: 0.153, name: "The Loop" }, { at: 0.502, name: "Copse" }, { at: 0.62, name: "Becketts" }, { at: 0.917, name: "Club" }],
     description: "Szybkie łuki, zmienne niebo i pełne trybuny kibiców.",
     halfWidth: 8.5, runoff: 6,
     theme: theme({
@@ -158,6 +163,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "belgium", name: "Pinecrest GP", circuit: "Leśne podjazdy", difficulty: 2,
+    signature: [{ at: 0.068, name: "Eau Rouge" }, { at: 0.132, name: "Les Combes" }, { at: 0.353, name: "Pouhon" }, { at: 0.72, name: "Blanchimont" }, { at: 0.944, name: "Bus Stop" }],
     description: "Stromy podjazd wśród sosen. Za szczytem czeka ostry łuk.",
     halfWidth: 8.5, runoff: 6,
     theme: theme({
@@ -168,7 +174,8 @@ export const TRACKS: TrackDef[] = [
       foliage: ["#1f5d34", "#2a6e3a", "#347a3c", "#1c5230"],
       backdrop: { kind: "mountains", color: "#41675a", height: 90 }, hills: 16,
     }),
-    elevation: [[0, 3], [0.03, 4], [0.072, -6], [0.115, 7], [0.28, 17], [0.4, 10], [0.55, 1], [0.7, -8], [0.85, -3], [0.95, 2]],
+    // La Source w dół, potem stromy podjazd Eau Rouge / Raidillon aż do Les Combes
+    elevation: [[0, 3.2], [0.03, 2.5], [0.05, 2.1], [0.075, 7.6], [0.115, 9.6], [0.2, 13], [0.28, 17], [0.4, 10], [0.55, 1], [0.7, -8], [0.85, -3], [0.95, 1.4]],
     items: [0.2, 0.46, 0.64, 0.82], boosts: [0.17, 0.78],
     grandstands: [[0.0, -1], [0.09, -1], [0.3, -1], [0.95, -1]],
     landmarks: [
@@ -180,6 +187,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "japan", name: "Cherry Blossom GP", circuit: "Kwitnąca ósemka", difficulty: 3,
+    signature: [{ at: 0.116, name: "S Curve" }, { at: 0.395, name: "Hairpin" }, { at: 0.463, name: "Spoon" }, { at: 0.634, name: "130R" }, { at: 0.886, name: "Casio" }],
     description: "Słynna ósemka z mostem, kwitnące wiśnie i diabelski młyn.",
     halfWidth: 7.5, runoff: 5,
     theme: theme({
@@ -203,6 +211,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "brazil", name: "Sunset Hills GP", circuit: "Złota godzina", difficulty: 2,
+    signature: [{ at: 0.085, name: "Senna S" }, { at: 0.536, name: "Ferradura" }, { at: 0.781, name: "Junção" }],
     description: "Kolorowe wzgórza, zachód słońca i kręta sekcja w środku.",
     halfWidth: 7.5, runoff: 5,
     theme: theme({
@@ -225,6 +234,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "austria", name: "Summit Rush GP", circuit: "Górska przełęcz", difficulty: 1,
+    signature: [{ at: 0.077, name: "Niki Lauda" }, { at: 0.619, name: "Remus" }, { at: 0.895, name: "Würth" }],
     description: "Krótki, szybki tor wśród gór. Wypatruj ogromnego byka.",
     halfWidth: 8.5, runoff: 6,
     theme: theme({
@@ -247,6 +257,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "netherlands", name: "Amber Dunes GP", circuit: "Nadmorskie wydmy", difficulty: 2,
+    signature: [{ at: 0.095, name: "Tarzan" }, { at: 0.493, name: "Masters" }, { at: 0.849, name: "Arie Luyendyk" }],
     description: "Wydmy nad morzem, pomarańczowe trybuny i wiatraki.",
     halfWidth: 7.5, runoff: 5,
     theme: theme({
@@ -271,6 +282,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "usa", name: "Neon Strip GP", circuit: "Nocne miasto", difficulty: 2,
+    signature: [{ at: 0.411, name: "Sphere Bend" }, { at: 0.62, name: "The Strip" }, { at: 0.96, name: "Turn 17" }],
     description: "Nocny wyścig w świetle neonów, obok gigantycznej świecącej kuli.",
     halfWidth: 8.5, runoff: 3,
     theme: theme({
@@ -293,6 +305,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "emirates", name: "Mirage GP", circuit: "Pustynna marina", difficulty: 1,
+    signature: [{ at: 0.051, name: "Yas Turn 1" }, { at: 0.49, name: "Marina Chicane" }, { at: 0.945, name: "Turn 20" }],
     description: "Zmierzch nad mariną, hotel mieniący się kolorami i pustynne palmy.",
     halfWidth: 8, runoff: 4,
     theme: theme({
@@ -317,6 +330,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "bahrain", name: "Sakhir Dunes GP", circuit: "Nocna pustynia", difficulty: 2,
+    signature: [{ at: 0.105, name: "Turn 1" }, { at: 0.39, name: "Turn 8" }, { at: 0.473, name: "Turn 10" }, { at: 0.732, name: "Turn 13" }],
     description: "Pustynny tor w blasku reflektorów. Długie proste, ostre hamowania i piasek czekający za bandą.",
     halfWidth: 8, runoff: 5.5,
     theme: theme({
@@ -343,6 +357,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "china", name: "Jade Dragon GP", circuit: "Ślimak we mgle", difficulty: 3,
+    signature: [{ at: 0.083, name: "Ślimak" }, { at: 0.219, name: "Turn 6" }, { at: 0.809, name: "Turn 14" }],
     description: "Wilgotne powietrze, czerwone pawilony i słynna spirala, która nie wybacza nadmiernej odwagi.",
     halfWidth: 8, runoff: 5,
     theme: theme({
@@ -369,6 +384,7 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: "cota", name: "Lone Star Hills GP", circuit: "Teksański rollercoaster", difficulty: 2,
+    signature: [{ at: 0.061, name: "Big Red" }, { at: 0.413, name: "Turn 11" }, { at: 0.671, name: "Turn 16" }, { at: 0.913, name: "Turn 20" }],
     description: "Podjazd na pierwszą szykanę zapiera dech, a wieża obserwacyjna widać z każdego zakrętu.",
     halfWidth: 8.5, runoff: 6,
     theme: theme({

@@ -100,6 +100,12 @@ export function TrackSelect({
             <small>{track.circuit}</small>
             <h2>{track.name}</h2>
             <p>{track.description}</p>
+            {track.signature?.length ? (
+              <p className="signature-corners">
+                <span>Kultowe zakręty</span>
+                {track.signature.map((sig) => <b key={sig.name}>{sig.name}</b>)}
+              </p>
+            ) : null}
             <div className="lap-record"><Timer />Rekord <b>{record ? formatTime(record) : "--:--.---"}</b></div>
           </div>
           <BigButton variant="red" onClick={() => onStart(track.id)}>Start <ChevronsRight /></BigButton>

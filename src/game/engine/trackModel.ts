@@ -32,6 +32,7 @@ export class TrackModel {
   readonly base: Float32Array;
   readonly lift: Float32Array;
   readonly curv: Float32Array; // dodatnia = zakręt w prawo
+  readonly curvMax: Float32Array; // maksimum |curv| w okolicy
   readonly barL: Float32Array;
   readonly barR: Float32Array;
   readonly kerbL: Uint8Array;
@@ -63,6 +64,88 @@ export class TrackModel {
         dense.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
       }
     }
+    // Ciasne zakręty (promień mniejszy niż szerokość jezdni + zapas) zawijają
+    // krawędź asfaltu, a banda na szczycie potrafi przeciąć tor. Wygładzamy
+    // wyłącznie takie odcinki, aż promień osiągnie R_MIN. Kolejność i kierunek
+    // zakrętów zostają bez zmian — zmienia się tylko geometria ciasnych szczytów.
+    {
+      const R_MIN = def.halfWidth + 5.5;
+      const m2 = dense.length;
+      const rad = new Float64Array(m2);
+      const measure = () => {
+        for (let i = 0; i < m2; i++) {
+          const a = dense[(i - 1 + m2) % m2];
+          const b = dense[i];
+          const c = dense[(i + 1) % m2];
+          const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+          const ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+          const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+          rad[i] = area < 1e-7 ? Infinity : (ab * bc * ca) / (4 * area);
+        }
+      };
+      measure();
+      // pracujemy tylko w otoczeniu ciasnych zakrętów — reszta toru zostaje nietknięta
+      const active = new Uint8Array(m2);
+      let activeCount = 0;
+      for (let i = 0; i < m2; i++) {
+        if (rad[i] >= R_MIN) continue;
+        for (let d = -55; d <= 55; d++) {
+          const k = ((i + d) % m2 + m2) % m2;
+          if (!active[k]) {
+            active[k] = 1;
+            activeCount++;
+          }
+        }
+      }
+      const tmp: [number, number][] = dense.map((p) => [p[0], p[1]]);
+      let bestR = 0;
+      let stalled = 0;
+      for (let pass = 0; activeCount && pass < 2600; pass++) {
+        let tight = 0;
+        let minR = Infinity;
+        for (let i = 0; i < m2; i++) {
+          const b = dense[i];
+          if (!active[i]) {
+            tmp[i][0] = b[0];
+            tmp[i][1] = b[1];
+            continue;
+          }
+          const a = dense[(i - 1 + m2) % m2];
+          const c = dense[(i + 1) % m2];
+          const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+          const ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+          const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+          const R = area < 1e-7 ? Infinity : (ab * bc * ca) / (4 * area);
+          rad[i] = R;
+          minR = Math.min(minR, R);
+          if (R >= R_MIN) {
+            tmp[i][0] = b[0];
+            tmp[i][1] = b[1];
+            continue;
+          }
+          const w = Math.min(0.5, (R_MIN - R) / R_MIN + 0.12);
+          tmp[i][0] = b[0] + ((a[0] + c[0]) / 2 - b[0]) * w;
+          tmp[i][1] = b[1] + ((a[1] + c[1]) / 2 - b[1]) * w;
+          tight++;
+        }
+        for (let i = 0; i < m2; i++) {
+          if (!active[i]) continue;
+          dense[i][0] = tmp[i][0];
+          dense[i][1] = tmp[i][1];
+        }
+        if (!tight) break;
+        // gdy promień przestaje rosnąć, dalsze przebiegi nic nie dają
+        if (pass % 80 === 79) {
+          if (minR > bestR + 0.02) {
+            bestR = minR;
+            stalled = 0;
+          } else if (++stalled >= 2) break;
+        }
+      }
+    }
+
     const acc = [0];
     for (let i = 1; i <= dense.length; i++) {
       const a = dense[i - 1];
@@ -120,6 +203,14 @@ export class TrackModel {
       let sum = 0;
       for (let d = -3; d <= 3; d++) sum += rawCurv[mod(i + d, n)];
       this.curv[i] = sum / 7;
+    }
+    // najostrzejszy zakręt w okolicy — banda musi zmieścić się w promieniu,
+    // inaczej jej offset zawija się w stronę środka i tnie asfalt
+    this.curvMax = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      for (let d = -5; d <= 5; d++) m = Math.max(m, Math.abs(rawCurv[mod(i + d, n)]));
+      this.curvMax[i] = m;
     }
     this.buildHeights();
     this.buildBarriers();
@@ -202,9 +293,11 @@ export class TrackModel {
         else l = Math.min(l, lim);
       });
       const c = this.curv[i];
-      if (Math.abs(c) > 0.001) {
-        const inner = Math.max(hw + 0.7, 1 / Math.abs(c) - 1);
-        if (c > 0) r = Math.min(r, inner);
+      const cm = Math.max(Math.abs(c), this.curvMax[i]);
+      if (cm > 0.001) {
+        const local = Math.min(1 / Math.abs(c || cm), 1 / cm - 0.8);
+        const inner = Math.max(hw + 0.74, local);
+        if (c >= 0) r = Math.min(r, inner);
         else l = Math.min(l, inner);
       }
       // wąski pomost na moście
@@ -215,6 +308,7 @@ export class TrackModel {
       this.barL[i] = l;
       this.barR[i] = r;
     }
+    this.clampBarriers();
     for (const arr of [this.barL, this.barR]) {
       const mins = arr.slice();
       for (let i = 0; i < n; i++) for (let d = -5; d <= 5; d++) mins[i] = Math.min(mins[i], arr[mod(i + d, n)]);
@@ -223,6 +317,52 @@ export class TrackModel {
         for (let d = -5; d <= 5; d++) sum += mins[mod(i + d, n)];
         arr[i] = sum / 11;
       }
+    }
+  }
+
+  /**
+   * Banda (razem ze swoją grubością) nie może wejść na asfalt.
+   * W ciasnych zakrętach odsunięcie bandy potrafi przekroczyć promień zakrętu —
+   * offset zawija się wtedy do środka i ściana tnie tor. Tutaj sprawdzamy
+   * faktyczną geometrię (każdy punkt ściany rzutowany na osiową) i dosuwamy
+   * bandy do krawędzi jezdni, dopóki nic nie leży na asfalcie.
+   */
+  private clampBarriers() {
+    const { n, halfWidth: hw } = this;
+    const need = hw + 0.35;
+    const offsets = [-0.7, 0, 0.72];
+    for (let pass = 0; pass < 8; pass++) {
+      let worst = 0;
+      for (const side of [1, -1] as const) {
+        const arr = side > 0 ? this.barR : this.barL;
+        const next = arr.slice();
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          for (const o of offsets) {
+            const la = side * (arr[i] + o);
+            const lb = side * (arr[j] + o);
+            const ax = this.x[i] + this.rx[i] * la;
+            const az = this.z[i] + this.rz[i] * la;
+            const bx = this.x[j] + this.rx[j] * lb;
+            const bz = this.z[j] + this.rz[j] * lb;
+            for (const t of [0, 0.5, 1]) {
+              const px = ax + (bx - ax) * t;
+              const pz = az + (bz - az) * t;
+              const gap = Math.abs(this.locate(px, pz, i).lateral);
+              if (gap < need) {
+                const shrink = need - gap;
+                worst = Math.max(worst, shrink);
+                const floor = hw + 0.74;
+                const cut = Math.max(floor, arr[i] - shrink - 0.02);
+                next[i] = Math.min(next[i], cut);
+                if (t > 0) next[j] = Math.min(next[j], Math.max(floor, arr[j] - shrink - 0.02));
+              }
+            }
+          }
+        }
+        arr.set(next);
+      }
+      if (worst < 0.01) break;
     }
   }
 

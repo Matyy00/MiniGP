@@ -84,6 +84,79 @@ export function cornerBoards(model: TrackModel, parent: THREE.Group) {
   }
 }
 
+/**
+ * Tablice z nazwami kultowych zakrętów (Eau Rouge, Parabolica, Loews…).
+ * Stoją po zewnętrznej stronie zakrętu, tuż przed szczytem, przodem do
+ * nadjeżdżających bolidów — jak w prawdziwym wyścigu.
+ */
+export function cornerNames(model: TrackModel, parent: THREE.Group) {
+  const list = model.def.signature ?? [];
+  if (!list.length) return;
+  const { n } = model;
+  const postGeos = mergeGeometries([
+    new THREE.BoxGeometry(0.13, 3.5, 0.13).translate(-2.55, -1.75, -0.12),
+    new THREE.BoxGeometry(0.13, 3.5, 0.13).translate(2.55, -1.75, -0.12),
+    new THREE.BoxGeometry(6.5, 1.86, 0.1),
+  ])!;
+  const metal = new THREE.MeshStandardMaterial({ color: "#2c3240", metalness: 0.55, roughness: 0.42 });
+  const frames: THREE.Matrix4[] = [];
+  const perName = new Map<string, THREE.Matrix4[]>();
+  for (const sig of list) {
+    // szukamy faktycznego szczytu zakrętu w okolicy podanej pozycji
+    const start = model.idx((((sig.at % 1) + 1) % 1) * model.length);
+    let apex = start;
+    let best = 0;
+    const span = Math.max(5, Math.round(0.024 * n));
+    for (let d = -span; d <= span; d++) {
+      const i = mod(start + d, n);
+      const c = Math.abs(model.curv[i]);
+      if (c > best) {
+        best = c;
+        apex = i;
+      }
+    }
+    const c = model.curv[apex];
+    const side = c >= 0 ? -1 : 1;
+    const s = (apex - Math.round(0.02 * n) + n) % n * model.ds;
+    const i = model.idx(s);
+    if (model.lift[i] > 0.6) continue;
+    const tun = model.def.tunnel;
+    if (tun && i / n > tun[0] - 0.01 && i / n < tun[1] + 0.01) continue;
+    const dist = (side > 0 ? model.barR[i] : model.barL[i]) + 1.15;
+    const at = model.pose(s, side * dist);
+    const approach = model.pose(s - 26);
+    const yaw = Math.atan2(approach.x - at.x, approach.z - at.z);
+    const m = new THREE.Matrix4().makeRotationY(yaw);
+    m.setPosition(at.x, at.y + 3.42, at.z);
+    frames.push(m);
+    const bucket = perName.get(sig.name);
+    if (bucket) bucket.push(m);
+    else perName.set(sig.name, [m]);
+  }
+  if (!frames.length) return;
+  batch(parent, postGeos, metal, frames);
+  for (const [name, mats] of perName) {
+    const tex = makeTexture(`corner-name-${name}`, 1024, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#0d1b3a";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#d81f34";
+      ctx.fillRect(0, h - 26, w, 26);
+      ctx.fillStyle = "#eef3fb";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let size = 138;
+      do {
+        ctx.font = `italic 900 ${size}px "Barlow Condensed", sans-serif`;
+        if (ctx.measureText(name).width <= w - 70) break;
+        size -= 6;
+      } while (size > 48);
+      ctx.fillText(name, w / 2, h / 2 - 12);
+    });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.05 });
+    batch(parent, new THREE.PlaneGeometry(6.42, 1.6).translate(0, 0, 0.056), mat, mats, false);
+  }
+}
+
 export function floodlights(parent: THREE.Group, poles: THREE.Matrix4[], night: boolean) {
   const frame = mergeGeometries([
     colored(new THREE.CylinderGeometry(0.095, 0.185, 9.2, 8), "#364558", [0, 3.87, 0]),

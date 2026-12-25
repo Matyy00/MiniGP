@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { TrackModel } from "./trackModel";
 import { Grove } from "./grove";
-import { blossomWind, cornerBoards, floodlights } from "./trackside";
+import { blossomWind, cornerBoards, cornerNames, floodlights } from "./trackside";
 import { panorama } from "./art";
 import { fbm, mulberry32 } from "../core/math";
 import { adTexture, AD_COUNT, bannerTexture, crowdTexture, windowTexture } from "./textures";
@@ -1167,6 +1167,7 @@ export function buildScenery(
     floodlights(group, poles, th.night || def.id === "emirates");
   }
   cornerBoards(model, group);
+  cornerNames(model, group);
   if (def.id === "japan") updaters.push(blossomWind(group));
 
   // ---------------- budynki
