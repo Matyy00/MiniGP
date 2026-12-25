@@ -973,9 +973,15 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
   {
     const kinds = th.trees.kinds;
     const grove = new Grove(th);
+    // las w tle nie rzuca cieni – oszczędza całą jedną generację mapy cieni
+    const forestGrove = new Grove(th);
     const put = (x: number, z: number, scale: number) => {
       const kind = kinds[Math.floor(rnd() * kinds.length)];
       grove.add(kind, x, groundHeight(x, z), z, scale, rnd);
+    };
+    const putFar = (x: number, z: number, scale: number) => {
+      const kind = kinds[Math.floor(rnd() * kinds.length)];
+      forestGrove.add(kind, x, groundHeight(x, z), z, scale, rnd);
     };
     // szpaler przy bandach
     const step = Math.max(3, Math.round(6 / model.ds));
@@ -1002,11 +1008,15 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
       const z = minZ - margin + rnd() * (maxZ - minZ + margin * 2);
       if (fbm(x / 60 + 3, z / 60) < 0.42 && rnd() < 0.8) continue;
       if (model.inWater(x, z) || !free(x, z, 10)) continue;
-      put(x, z, 0.9 + rnd() * 0.8);
+      putFar(x, z, 0.9 + rnd() * 0.8);
       made++;
     }
     group.add(grove.build(rnd));
-    updaters.push(t => grove.update(t));
+    group.add(forestGrove.build(rnd, false));
+    updaters.push(t => {
+      grove.update(t);
+      forestGrove.update(t);
+    });
   }
 
   // Pit timing boxes and hospitality decks on clear start straights.

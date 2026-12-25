@@ -27,7 +27,7 @@ export class Grove {
     this.batches.set(kind, batch);
   }
 
-  build(rnd: () => number) {
+  build(rnd: () => number, castShadow = true) {
     const group = new THREE.Group();
     const material = foliageMaterial(this.theme, this.time);
     let seed = 3;
@@ -44,7 +44,7 @@ export class Grove {
       mesh.userData.foliage = kind;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.castShadow = true;
+      mesh.castShadow = castShadow;
       mesh.receiveShadow = true;
       group.add(mesh);
     }
