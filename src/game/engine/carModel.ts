@@ -494,6 +494,24 @@ export class CarModel {
       colored(arm([-0.24, 0.96, -0.08], [-0.15, 1, 0.28], 0.084), lumSuit(team.primary)),
     ])!), partsMat);
     this.chassis.add(body, parts, decals, this.helmet, this.rain, this.halo, this.flame, this.resting, this.throwing.root);
+    // kierowca w kokpicie: ramiona, HANS, pasy i kierownica
+    const cockpit = cachedGeo(`driver-${team.id}-${driver.id}`, () => mergeGeometries([
+      colored(new THREE.BoxGeometry(0.46, 0.44, 0.3), lumSuit(team.primary), [0, 0.98, 0]),
+      colored(new THREE.BoxGeometry(0.54, 0.15, 0.3), team.secondary, [0, 1.16, 0]),
+      colored(new THREE.BoxGeometry(0.075, 0.12, 0.25), "#1a1c22", [0.235, 1.19, -0.01]),
+      colored(new THREE.BoxGeometry(0.075, 0.12, 0.25), "#1a1c22", [-0.235, 1.19, -0.01]),
+      colored(new THREE.BoxGeometry(0.055, 0.33, 0.035), team.accent, [0.105, 1.0, 0.155], [0.12, 0, 0.2]),
+      colored(new THREE.BoxGeometry(0.055, 0.33, 0.035), team.accent, [-0.105, 1.0, 0.155], [0.12, 0, -0.2]),
+      colored(arm([0.245, 1.12, 0.02], [0.155, 0.965, 0.35], 0.072), lumSuit(team.primary)),
+      colored(arm([-0.15, 0.965, 0.34], [-0.245, 1.0, 0.1], 0.072), lumSuit(team.primary)),
+      colored(new THREE.SphereGeometry(0.082, 10, 8), "#15171d", [0.155, 0.955, 0.37]),
+      colored(new THREE.SphereGeometry(0.082, 10, 8), "#15171d", [-0.15, 0.955, 0.36]),
+      colored(new THREE.TorusGeometry(0.155, 0.026, 8, 22), "#191b22", [0, 0.95, 0.42], [-1.0, 0, 0]),
+      colored(new THREE.BoxGeometry(0.12, 0.1, 0.05), team.accent, [0, 0.94, 0.41]),
+    ])!);
+    const cockpitMesh = new THREE.Mesh(cockpit, partsMat);
+    cockpitMesh.castShadow = true;
+    this.chassis.add(cockpitMesh);
 
     for (const [key, cfg] of Object.entries(WHEELS)) {
       const geo = cachedGeo(`wheel-${key}-${team.id}`, () => wheelGeometry(cfg.r, cfg.w, team.wheelStripe, team.accent));

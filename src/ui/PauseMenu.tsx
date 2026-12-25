@@ -4,6 +4,7 @@ import { BigButton, Hints } from "./common";
 import { ControlsTable } from "./TitleScreen";
 import { useMenuNav } from "./useMenuNav";
 import type { Settings } from "../App";
+import { QUALITY_LABEL, QUALITY_NEXT } from "../game/engine/Engine";
 
 export function PauseMenu({
   settings, onSettings, onResume, onRestart, onTracks, onMenu,
@@ -34,8 +35,8 @@ export function PauseMenu({
                 <span className={settings[k] ? "text-emerald-300" : "text-red-400"}>{settings[k] ? "WŁ" : "WYŁ"}</span>
               </BigButton>
             ))}
-            <BigButton variant="dark" className="!text-lg" onClick={() => onSettings({ quality: settings.quality === "high" ? "low" : "high" })}>
-              Grafika: <span className="text-cyan-200">{settings.quality === "high" ? "Wysoka" : "Szybka"}</span>
+            <BigButton variant="dark" className="!text-lg" onClick={() => onSettings({ quality: QUALITY_NEXT[settings.quality] })}>
+              Grafika: <span className="text-cyan-200">{QUALITY_LABEL[settings.quality]}</span>
             </BigButton>
           </div>
         </div>

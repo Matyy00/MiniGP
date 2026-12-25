@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, CornerDownLeft, Gamepad2, Maximize, Minimize, Monitor, Music2, Play, Settings2, Settings as Gear, Vibrate, Volume2, VolumeX, X } from "lucide-react";
 import type { Settings } from "../App";
+import { QUALITY_LABEL, QUALITY_NEXT } from "../game/engine/Engine";
 import { TRACKS } from "../game/data/tracks";
 import { input } from "../game/core/input";
 import { mulberry32 } from "../game/core/math";
@@ -66,9 +67,9 @@ function Options({ settings, onSettings }: Preferences) {
           <Icon />{label}<i className="switch" />
         </NavButton>
       ))}
-      <NavButton onClick={() => onSettings({ quality: settings.quality === "high" ? "low" : "high" })}>
+      <NavButton onClick={() => onSettings({ quality: QUALITY_NEXT[settings.quality] })}>
         <Monitor />Grafika
-        <strong>{settings.quality === "high" ? "Wysoka" : "Szybka"}</strong><Settings2 size={20} />
+        <strong>{QUALITY_LABEL[settings.quality]}</strong><Settings2 size={20} />
       </NavButton>
       <p>Tryb szybki ogranicza efekty i rozdzielczość, żeby poprawić płynność jazdy.</p>
     </div>

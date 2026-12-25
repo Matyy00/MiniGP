@@ -13,9 +13,12 @@ type Updater = (t: number, dt: number, cam: THREE.Camera) => void;
 export interface Scenery {
   group: THREE.Group;
   update: Updater;
+  /** 0 = spokój, 1 = trybuny szaleją (feta po przekroczeniu mety). */
+  cheer: (amount: number) => void;
 }
 
 const C = (c: string) => new THREE.Color(c);
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 function skyDome(model: TrackModel) {
   const th = model.def.theme;
@@ -74,7 +77,11 @@ interface Exclusion {
   r: number;
 }
 
-export function buildScenery(model: TrackModel, groundHeight: (x: number, z: number) => number): Scenery {
+export function buildScenery(
+  model: TrackModel,
+  groundHeight: (x: number, z: number) => number,
+  detail = 1,
+): Scenery {
   const def = model.def;
   const th = def.theme;
   const group = new THREE.Group();
@@ -203,7 +210,7 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
       let wj = -1;
       obj.traverse((m) => {
         const mesh = m as THREE.Mesh;
-        if (!mesh.isMesh) return;
+        if (!mesh.isMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh) return;
         const pos = mesh.geometry.getAttribute("position");
         if (!pos) return;
         const stride = Math.max(1, Math.floor(pos.count / 700));
@@ -236,6 +243,70 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
     }
   };
 
+  /** Ostatnia linia obrony: żaden stojący obiekt nie może wchodzić na asfalt.
+   *  Przesuwa całe grupy na zewnątrz toru, pomijając siatki instancjonowane
+   *  (ich geometria-wzorzec leży w początku układu) i wielkie batche. */
+  const settleOffRoad = () => {
+    group.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    const box = new THREE.Box3();
+    const mid = new THREE.Vector3();
+    const measure = (child: THREE.Object3D) => {
+      child.updateMatrixWorld(true);
+      let worst = Infinity;
+      let wx = 0;
+      let wz = 0;
+      let wj = -1;
+      child.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        if (!mesh.isMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+        const pos = mesh.geometry.getAttribute("position");
+        if (!pos) return;
+        const stride = Math.max(1, Math.floor(pos.count / 420));
+        for (let k = 0; k < pos.count; k += stride) {
+          v.fromBufferAttribute(pos as THREE.BufferAttribute, k).applyMatrix4(mesh.matrixWorld);
+          const near = model.distanceTo(v.x, v.z, 80);
+          if (near.i < 0) continue;
+          const j = near.i;
+          const surf = model.base[j] + model.lift[j];
+          if (v.y < surf - 0.5 || v.y > surf + 2.4) continue;
+          const lat = Math.hypot(model.x[j] - v.x, model.z[j] - v.z) - model.halfWidth;
+          if (lat < worst) { worst = lat; wx = v.x; wz = v.z; wj = j; }
+        }
+      });
+      return { worst, wx, wz, wj };
+    };
+    for (const child of group.children) {
+      if ((child as THREE.Sprite).isSprite || (child as THREE.Points).isPoints || child.type === "LOD") continue;
+      box.setFromObject(child);
+      if (!Number.isFinite(box.min.x)) continue;
+      // batche (setki metrów) przesuwałyby wszystkie swoje elementy naraz
+      if (box.max.x - box.min.x > 90 || box.max.z - box.min.z > 90) continue;
+      for (let iter = 0; iter < 6; iter++) {
+        const hit = measure(child);
+        if (hit.wj < 0 || hit.worst > 0.25) break;
+        box.setFromObject(child);
+        box.getCenter(mid);
+        const j = hit.wj;
+        let ux = mid.x - model.x[j];
+        let uz = mid.z - model.z[j];
+        let len = Math.hypot(ux, uz);
+        if (len < 0.5) {
+          ux = model.rx[j];
+          uz = model.rz[j];
+          len = 1;
+        }
+        ux /= len;
+        uz /= len;
+        const radius = Math.min(26, 0.5 * Math.max(box.max.x - box.min.x, box.max.z - box.min.z));
+        const need = model.halfWidth + radius + 1.5 - len;
+        const shift = Math.max(0.45, Math.min(need, 34));
+        child.position.x += ux * shift;
+        child.position.z += uz * shift;
+      }
+    }
+  };
+
   /** Obiekt rozpięty nad torem (lokalna oś Z wzdłuż jazdy, X w poprzek). */
   const across = (at: number) => {
     const s = at * model.length;
@@ -256,19 +327,27 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
     colored(new THREE.BoxGeometry(0.36, 0.05, 0.19), "#ffffff", [0, 1.12, 0.21]),
     colored(new THREE.BoxGeometry(0.145, 0.48, 0.165), "#ffffff", [-0.37, 0.68, 0], [0, 0, 0.7]),
     colored(new THREE.BoxGeometry(0.145, 0.48, 0.165), "#ffffff", [0.37, 0.68, 0], [0, 0, -0.7]),
+    // czapka z daszkiem i szalik — kibic wygląda jak kibic, nie jak słupek
+    colored(new THREE.SphereGeometry(0.19, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), "#ffffff", [0, 1.16, 0]),
+    colored(new THREE.BoxGeometry(0.26, 0.035, 0.16), "#ffffff", [0, 1.19, 0.2]),
+    colored(new THREE.BoxGeometry(0.3, 0.09, 0.2), "#ffffff", [0, 1.05, 0.02]),
   ])!;
   const crowdTime = { value: 0 };
+  const cheer = { value: 0 };
   const crowdMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   crowdMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = crowdTime;
-    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace(
+    sh.uniforms.uCheer = cheer;
+    sh.vertexShader = "uniform float uTime; uniform float uCheer;\n" + sh.vertexShader.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
        float ph = float(gl_InstanceID) * 2.39;
        if (color.g < 0.75) vColor.rgb = color * (0.45 + fract(ph * 2.35) * 0.65);
-       if (abs(position.x) > 0.3 && fract(ph) < 0.6) transformed.y -= 0.29;
-       if (abs(position.x) > 0.3) transformed.y += sin(ph + uTime * 3.5) * 0.125;
-       transformed.y += max(0.0, sin(uTime * 7.0 + ph)) * 0.22 * step(0.45, fract(ph * 0.13));`,
+       float arms = step(0.3, abs(position.x));
+       if (arms > 0.5 && fract(ph) < 0.6 - 0.6 * uCheer) transformed.y -= 0.29;
+       if (arms > 0.5) transformed.y += sin(ph + uTime * (3.5 + 5.0 * uCheer)) * (0.125 + 0.26 * uCheer);
+       transformed.y += max(0.0, sin(uTime * (7.0 + 5.0 * uCheer) + ph)) * (0.22 + 0.36 * uCheer) * step(0.45 - 0.4 * uCheer, fract(ph * 0.13));
+       transformed.y += uCheer * 0.16 * max(0.0, sin(uTime * 11.0 + ph * 3.1));`,
     );
   };
   updaters.push((t) => (crowdTime.value = t));
@@ -292,14 +371,15 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
       excl.push({ x: model.pose(s, side * (bar + extra + 5)).x, z: model.pose(s, side * (bar + extra + 5)).z, r: 20 });
       g.position.y = Math.max(groundHeight(x, z), model.height(s) - 0.4);
       const W = 34;
-      const rows = 7;
-      const people = new THREE.InstancedMesh(person, crowdMat, rows * 30);
+      const rows = detail >= 2 ? 9 : detail >= 1 ? 7 : 5;
+      const cols = detail >= 2 ? 32 : 26;
+      const people = new THREE.InstancedMesh(person, crowdMat, rows * cols);
       const m = new THREE.Matrix4();
       let k = 0;
       for (let r = 0; r < rows; r++) {
         mesh(new THREE.BoxGeometry(W, 0.9 + r * 0.8, 1.35), concrete, g, 0, (0.9 + r * 0.8) / 2 - 0.2, -r * 1.35, r === rows - 1);
-        for (let c = 0; c < 30; c++) {
-          m.makeTranslation(-W / 2 + 0.8 + c * ((W - 1.6) / 29) + (rnd() - 0.5) * 0.25, 0.7 + r * 0.8, -r * 1.35);
+        for (let c = 0; c < cols; c++) {
+          m.makeTranslation(-W / 2 + 0.8 + c * ((W - 1.6) / (cols - 1)) + (rnd() - 0.5) * 0.25, 0.7 + r * 0.8, -r * 1.35);
           people.setMatrixAt(k, m);
           people.setColorAt(k, C(th.crowd[Math.floor(rnd() * th.crowd.length)]));
           k++;
@@ -1044,10 +1124,144 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
     }
   }
 
+  // ---------------- detale toru: posterunki sędziów, mury z opon, telebimy
+  {
+    const steelD = std("#3a4150", { metalness: 0.45, roughness: 0.5 });
+    const orange = std("#ff7a1a", { roughness: 0.55, emissive: "#ff4d00", emissiveIntensity: 0.18 });
+    const white = std("#eef1f6", { roughness: 0.7 });
+    const dark = std("#20242e", { roughness: 0.8 });
+    const tyreMat = std("#191a1f", { roughness: 0.95 });
+    const flagCloth = (color: string) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+    const waving: { pivot: THREE.Object3D; phase: number }[] = [];
+    const flagColors = [th.kerb[0], th.kerb[1], "#ffd23f", "#3fa7ff", "#ff4d4d", "#41d97b"];
+
+    // sędzia z chorągiewką — jedna geometria, wiele instancji w scenie
+    const marshal = mergeGeometries([
+      colored(new THREE.CylinderGeometry(0.28, 0.24, 0.72, 6), "#ff7a1a", [0, 0.5, 0]),
+      colored(new THREE.CylinderGeometry(0.235, 0.255, 0.42, 6), "#23262f", [0, 0.16, 0]),
+      colored(new THREE.IcosahedronGeometry(0.2, 0), "#f0c9a4", [0, 1.03, 0]),
+      colored(new THREE.SphereGeometry(0.205, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), "#f2f4f8", [0, 1.09, 0]),
+      colored(new THREE.BoxGeometry(0.11, 0.46, 0.13), "#ff7a1a", [-0.31, 0.72, 0], [0, 0, 0.55]),
+      colored(new THREE.BoxGeometry(0.11, 0.46, 0.13), "#ff7a1a", [0.31, 0.72, 0], [0, 0, -0.55]),
+    ])!;
+    const marshalMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+    const posts = detail >= 2 ? 14 : detail >= 1 ? 10 : 0;
+    for (let k = 0; k < posts; k++) {
+      const at = (k + 0.35) / posts;
+      const side = k % 2 ? 1 : -1;
+      const s = at * model.length;
+      const i = model.idx(s);
+      const bar = side > 0 ? model.barR[i] : model.barL[i];
+      const probe = model.pose(s, side * (bar + 4.6));
+      if (!free(probe.x, probe.z, 0.5) || model.inWater(probe.x, probe.z)) continue;
+      const { g } = beside(at, side, 7.2);
+      g.position.y = Math.min(groundHeight(g.position.x, g.position.z), model.height(s) + 0.3);
+      for (const [lx, lz] of [[-1.35, -0.95], [1.35, -0.95], [-1.35, 0.95], [1.35, 0.95]])
+        mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.4, 6), steelD, g, lx, 1.2, lz);
+      mesh(new THREE.BoxGeometry(3.4, 0.14, 2.6), white, g, 0, 2.44, 0);
+      mesh(new THREE.BoxGeometry(3.4, 0.3, 0.12), orange, g, 0, 2.3, 1.26);
+      mesh(new THREE.BoxGeometry(3.2, 1.55, 0.1), white, g, 0, 1.6, -1.08);
+      mesh(new THREE.BoxGeometry(2.5, 0.85, 0.06), dark, g, 0, 1.78, -1.0, false);
+      mesh(marshal, marshalMat, g, 0.55, 0, 0.25);
+      const pivot = new THREE.Group();
+      pivot.position.set(-0.5, 0.78, 0.3);
+      g.add(pivot);
+      mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.15, 5), steelD, pivot, 0, 0.55, 0);
+      mesh(new THREE.PlaneGeometry(0.9, 0.55), flagCloth(flagColors[k % flagColors.length]), pivot, 0.48, 1.0, 0, false);
+      waving.push({ pivot, phase: rnd() * 6.2 });
+    }
+
+    // mury z opon na wyjściach z zakrętów
+    const tyreGeo = new THREE.TorusGeometry(0.36, 0.135, 6, 12).rotateX(Math.PI / 2);
+    const stacks: { x: number; y: number; z: number; tint: number }[] = [];
+    const wallSpots = detail >= 2 ? 10 : detail >= 1 ? 7 : 0;
+    for (let k = 0; k < wallSpots; k++) {
+      const at = (k + 0.73) / wallSpots;
+      const s = at * model.length;
+      const i = model.idx(s);
+      if (Math.abs(model.curv[i]) < 0.016) continue;
+      for (const side of [1, -1]) {
+        const bar = side > 0 ? model.barR[i] : model.barL[i];
+        for (let n = 0; n < 3; n++) {
+          const p = model.pose(s + n * 1.7, side * (bar + 1.7));
+          if (model.inWater(p.x, p.z) || !model.clearOf(p.x, p.z, 0.4)) continue;
+          const h = model.height(s + n * 1.7);
+          for (let layer = 0; layer < 3; layer++) stacks.push({ x: p.x, y: h + 0.16 + layer * 0.28, z: p.z, tint: (layer + n + k) % 5 });
+        }
+      }
+    }
+    if (stacks.length) {
+      const tyres = new THREE.InstancedMesh(tyreGeo, tyreMat, stacks.length);
+      const m = new THREE.Matrix4();
+      const tints = ["#ffffff", "#e10600", "#ffd23f", "#3fa7ff", "#191a1f"];
+      stacks.forEach((st, idx) => {
+        m.identity().setPosition(st.x, st.y, st.z);
+        tyres.setMatrixAt(idx, m);
+        tyres.setColorAt(idx, C(tints[st.tint]));
+      });
+      tyres.castShadow = true;
+      tyres.receiveShadow = true;
+      group.add(tyres);
+    }
+
+    // telebimy z żywym obrazem
+    const screenTex = bannerTexture("live", "MINIGP  LIVE", "#0b1220", "#ffd23f", 512, 192);
+    const screens = (detail >= 2 ? [[0.34, 1], [0.71, -1], [0.12, -1]] : detail >= 1 ? [[0.34, 1], [0.71, -1]] : []) as [number, 1 | -1][];
+    for (const [at, side] of screens) {
+      const s = at * model.length;
+      const i = model.idx(s);
+      const bar = side > 0 ? model.barR[i] : model.barL[i];
+      const probe = model.pose(s, side * (bar + 6));
+      if (!free(probe.x, probe.z, 5) || model.inWater(probe.x, probe.z)) continue;
+      const { g } = beside(at, side, 11);
+      g.position.y = Math.min(groundHeight(g.position.x, g.position.z), model.height(s) + 0.5);
+      for (const lx of [-3.4, 3.4]) mesh(new THREE.BoxGeometry(0.3, 6.6, 0.3), steelD, g, lx, 3.3, 0);
+      mesh(new THREE.BoxGeometry(0.16, 0.16, 1.6), steelD, g, 0, 1.4, 0.5);
+      mesh(new THREE.BoxGeometry(7.7, 4.5, 0.4), dark, g, 0, 5.3, 0);
+      mesh(new THREE.PlaneGeometry(7.2, 3.95), new THREE.MeshBasicMaterial({ map: screenTex }), g, 0, 5.3, 0.22, false);
+      mesh(new THREE.PlaneGeometry(10.4, 5.6), new THREE.MeshBasicMaterial({
+        map: screenTex, transparent: true, opacity: th.night ? 0.4 : 0.16, blending: THREE.AdditiveBlending, depthWrite: false,
+      }), g, 0, 5.3, 0.26, false);
+    }
+
+    // chorągiewki na bandach trybun
+    def.grandstands.forEach(([at, side], gi) => {
+      const s = at * model.length;
+      const i = model.idx(s);
+      const bar = side > 0 ? model.barR[i] : model.barL[i];
+      const flagCount = detail >= 2 ? 6 : detail >= 1 ? 4 : 0;
+      for (let n = 0; n < flagCount; n++) {
+        const p = model.pose(s - 12 + n * 6, side * (bar + 4.2));
+        if (!free(p.x, p.z, 0.4) || model.inWater(p.x, p.z)) continue;
+        const pivot = new THREE.Group();
+        pivot.position.set(p.x, model.height(s - 12 + n * 6) + 0.2, p.z);
+        group.add(pivot);
+        mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 5), steelD, pivot, 0, 1.7, 0, false);
+        mesh(new THREE.PlaneGeometry(1.5, 0.95), flagCloth(flagColors[(gi + n) % flagColors.length]), pivot, 0.78, 3.0, 0, false);
+        waving.push({ pivot, phase: rnd() * 6.2 });
+      }
+    });
+
+    if (waving.length) {
+      updaters.push((t) => {
+        for (const w of waving) {
+          w.pivot.rotation.z = Math.sin(t * 5.4 + w.phase) * 0.2;
+          w.pivot.rotation.y = Math.sin(t * 2.7 + w.phase * 1.7) * 0.5;
+        }
+      });
+    }
+  }
+
+  settleOffRoad();
+
   return {
     group,
     update(t, dt, cam) {
       for (const u of updaters) u(t, dt, cam);
+    },
+    cheer(amount: number) {
+      cheer.value = clamp01(amount);
     },
   };
 }

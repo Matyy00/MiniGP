@@ -46,7 +46,7 @@ export interface TrackDef {
   theme: Theme;
   elevation: [number, number][];
   bridge?: { at: number; height: number };
-  /** drugi, wyniesiony wiadukt — dla skrzyżowania typu ósemka (Suzuka) */
+  /** dodatkowy, wyniesiony wiadukt (np. druga nitka skrzyżowania) */
   crossover?: { at: number; height: number };
   tunnel?: [number, number];
   water?: [number, number][][];
@@ -54,6 +54,8 @@ export interface TrackDef {
   boosts: number[];
   grandstands: [number, 1 | -1][];
   landmarks: Landmark[];
+  /** feta po przekroczeniu mety przez lidera: fajerwerki albo szał trybun */
+  celebration?: "fireworks" | "crowd";
 }
 
 const CROWD = ["#ff4d4d", "#ffd23f", "#3fa7ff", "#ffffff", "#41d97b", "#ff8a1f", "#b86bff", "#222831"];
@@ -183,8 +185,7 @@ export const TRACKS: TrackDef[] = [
     }),
     elevation: [[0, 2], [0.15, -1.5], [0.3, 0], [0.41, 2], [0.55, 5], [0.68, 4], [0.8, 2], [0.92, 3]],
     bridge: { at: 0.8024, height: 7.5 },
-    // druga nitka ósemki przechodzi wiaduktem nad pierwszą
-    crossover: { at: 0.588, height: 6.4 },
+    // przy ósemce Suzuka to właśnie ten wiadukt prowadzi jedną nitkę nad drugą
     items: [0.17, 0.33, 0.62, 0.9], boosts: [0.75, 0.97],
     grandstands: [[0.0, 1], [0.965, 1], [0.08, -1]],
     landmarks: [
@@ -211,6 +212,7 @@ export const TRACKS: TrackDef[] = [
       { type: "balloon", at: 0.2, side: -1, dist: 60 },
       { type: "flags", at: 0.02, side: 1, dist: 6 },
     ],
+    celebration: "crowd",
   },
   {
     id: "austria", name: "Summit Rush GP", circuit: "Górska przełęcz", difficulty: 1,
@@ -273,6 +275,7 @@ export const TRACKS: TrackDef[] = [
       { type: "sphere", at: 0.275, side: -1, dist: 36 },
       { type: "sign", at: 0.74, side: -1, dist: 9 },
     ],
+    celebration: "fireworks",
   },
   {
     id: "emirates", name: "Mirage GP", circuit: "Pustynna marina", difficulty: 1,
@@ -295,6 +298,7 @@ export const TRACKS: TrackDef[] = [
       { type: "yachts", at: 0.72, side: -1, dist: 40 },
       { type: "yachts", at: 0.64, side: -1, dist: 45 },
     ],
+    celebration: "fireworks",
   },
   {
     id: "bahrain", name: "Sakhir Dunes GP", circuit: "Nocna pustynia", difficulty: 2,
@@ -319,6 +323,7 @@ export const TRACKS: TrackDef[] = [
       { type: "flags", at: 0.0, side: 1, dist: 6 },
       { type: "balloon", at: 0.63, side: -1, dist: 70 },
     ],
+    celebration: "fireworks",
   },
   {
     id: "china", name: "Jade Dragon GP", circuit: "Ślimak we mgle", difficulty: 3,

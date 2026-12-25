@@ -5,10 +5,15 @@ import { PostFX } from "./postfx";
 import { lightProbe } from "./lightProbe";
 import { PodiumView } from "./PodiumView";
 import { RaceView, type RaceConfig } from "./RaceView";
+import { ReplayView } from "./ReplayView";
+import type { ReplayData } from "./replay";
 import { ShowroomView, type ShowMode } from "./ShowroomView";
 import type { GameView } from "./view";
 
-export type Quality = "high" | "low";
+export type Quality = "ultra" | "high" | "low";
+
+export const QUALITY_LABEL: Record<Quality, string> = { ultra: "Ultra", high: "Wysoka", low: "Szybka" };
+export const QUALITY_NEXT: Record<Quality, Quality> = { ultra: "high", high: "low", low: "ultra" };
 
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
@@ -80,9 +85,22 @@ export class Engine {
     (this.view as ShowroomView).set(teamId, driverId, mode);
   }
 
+  get detail() {
+    return this.quality === "ultra" ? 2 : this.quality === "high" ? 1 : 0;
+  }
+
   startRace(config: RaceConfig, sky: [string, string, string], ground: string) {
     this.setView(null);
-    const view = new RaceView(config, this.env(config.trackId, sky, ground));
+    const view = new RaceView(config, this.env(config.trackId, sky, ground), this.detail);
+    this.setView(view);
+    this.renderer.compile(view.scene, view.camera);
+    this.last = performance.now();
+    return view;
+  }
+
+  playReplay(data: ReplayData, sky: [string, string, string], ground: string) {
+    this.setView(null);
+    const view = new ReplayView(data, this.env(data.trackId, sky, ground), this.detail);
     this.setView(view);
     this.renderer.compile(view.scene, view.camera);
     this.last = performance.now();
@@ -97,7 +115,7 @@ export class Engine {
     this.quality = q;
     this.scale = 1;
     this.reduced = false;
-    this.post.setQuality(q === "high" && this.hdr);
+    this.post.setQuality(q !== "low" && this.hdr);
     this.resize();
   }
 
@@ -105,7 +123,7 @@ export class Engine {
     this.dirty = true;
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    const base = this.quality === "high" ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 0.85);
+    const base = this.quality === "ultra" ? Math.min(window.devicePixelRatio || 1, 2) : this.quality === "high" ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 0.85);
     // nie więcej niż ~3,2 mln pikseli, żeby płynność była dobra także na 4K
     const cap = Math.sqrt(3_200_000 / (w * h));
     const ratio = Math.min(base, cap) * this.scale;
@@ -115,7 +133,7 @@ export class Engine {
     this.view?.resize(w, h, h * ratio);
     this.view?.scene.traverse(o => {
       if (!(o instanceof THREE.DirectionalLight) || !o.castShadow) return;
-      const size = this.reduced ? 512 : this.quality === "low" || this.view instanceof ShowroomView ? 1024 : 2048;
+      const size = this.reduced ? 512 : this.quality === "low" || this.view instanceof ShowroomView ? 1024 : this.quality === "ultra" ? 4096 : 2048;
       if (o.shadow.mapSize.x === size) return;
       o.shadow.mapSize.set(size, size);
       o.shadow.map?.dispose();

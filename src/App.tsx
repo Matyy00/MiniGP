@@ -6,10 +6,13 @@ import { TEAMS } from "./game/data/teams";
 import { TRACKS, trackById } from "./game/data/tracks";
 import { Engine, type Quality } from "./game/engine/Engine";
 import type { RaceResult, RaceView } from "./game/engine/RaceView";
+import type { ReplayData } from "./game/engine/replay";
+import type { ReplayView } from "./game/engine/ReplayView";
 import { CarSelect } from "./ui/CarSelect";
 import { DriverSelect } from "./ui/DriverSelect";
 import { Hud } from "./ui/Hud";
 import { PauseMenu } from "./ui/PauseMenu";
+import { ReplayBar, type ReplayCaption } from "./ui/ReplayBar";
 import { Results } from "./ui/Results";
 import { DemoControls, TitleScreen } from "./ui/TitleScreen";
 import { TrackSelect } from "./ui/TrackSelect";
@@ -31,7 +34,7 @@ export interface Settings {
   quality: Quality;
 }
 
-type Screen = "loading" | "title" | "demo" | "car" | "driver" | "track" | "race" | "results";
+type Screen = "loading" | "title" | "demo" | "car" | "driver" | "track" | "race" | "results" | "replay";
 
 function load<T extends object>(key: string, fallback: T): T {
   try {
@@ -63,6 +66,9 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [results, setResults] = useState<RaceResult[]>([]);
   const [newRecord, setNewRecord] = useState(false);
+  const [replay, setReplay] = useState<ReplayData | null>(null);
+  const [caption, setCaption] = useState<ReplayCaption | null>(null);
+  const replayView = useRef<ReplayView | null>(null);
   const [records, setRecords] = useState<Record<string, number>>(() => load("minigp-records", {}));
   const [sel, setSel] = useState<Selection>(() => {
     const saved = load<Selection>("minigp-selection", { teamId: "ignis", driverId: "voss", trackId: "italy", cls: 1, laps: 3, items: true });
@@ -197,6 +203,7 @@ export default function App() {
           }
           setNewRecord(better);
           setResults(list);
+          setReplay(view.replay);
           e.podium(list.slice(0, 3));
           setRace(null);
           setScreen("results");
@@ -206,6 +213,40 @@ export default function App() {
       }, 40),
     );
   };
+
+  const startReplay = () => {
+    const e = engine.current;
+    const data = replay;
+    if (!e || !data) return;
+    const track = trackById(data.trackId);
+    unpause();
+    setCaption({ title: "Skrót wyścigu", sub: track.name, index: 0, total: data.clips.length, progress: 0, kind: "start" });
+    setScreen("replay");
+    setLoading("Skrót wyścigu");
+    requestAnimationFrame(() =>
+      window.setTimeout(() => {
+        const view = e.playReplay(data, track.theme.sky, track.theme.grass[0]);
+        replayView.current = view;
+        view.onClip = (clip, index, total) =>
+          setCaption((c) => (c ? { ...c, title: clip.title, sub: clip.sub, index, total, kind: clip.kind } : c));
+        view.onProgress = (done, total) =>
+          setCaption((c) => (c ? { ...c, progress: done / Math.max(0.01, total) } : c));
+        view.onDone = () => {
+          replayView.current = null;
+          setCaption(null);
+          setScreen("results");
+          e.podium(results.slice(0, 3));
+        };
+        setLoading(null);
+      }, 40),
+    );
+  };
+
+  const skipReplay = useCallback(() => {
+    const view = replayView.current;
+    if (view) view.skip();
+    else setScreen("results");
+  }, []);
 
   const leaveRace = (to: Screen) => {
     unpause();
@@ -293,11 +334,13 @@ export default function App() {
           onMenu={() => leaveRace("title")}
         />
       )}
+      {screen === "replay" && caption && <ReplayBar caption={caption} onSkip={skipReplay} />}
       {screen === "results" && (
         <Results
           results={results}
           track={trackById(sel.trackId)}
           newRecord={newRecord}
+          onReplay={replay && replay.clips.length > 1 ? startReplay : undefined}
           onAgain={() => startRace(sel)}
           onTracks={() => setScreen("track")}
           onMenu={() => setScreen("title")}

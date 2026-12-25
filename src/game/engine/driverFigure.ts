@@ -56,6 +56,15 @@ export class DriverFigure {
     const lm = new THREE.MeshStandardMaterial({ map: label, roughness: 0.6 });
     this.owned.push(lm);
     mesh(new THREE.PlaneGeometry(0.36, 0.12), lm, 0, 1.14, 0.262);
+    // naramienniki, karbonowy HANS i paski na nogawkach
+    for (const s of [1, -1]) {
+      const pad = mesh(new THREE.SphereGeometry(0.135, 14, 10), accent, s * 0.27, 1.27, 0.03);
+      pad.scale.set(1, 0.62, 1.05);
+      mesh(new THREE.BoxGeometry(0.032, 0.3, 0.05), accent, s * 0.31, 0.45, 0.05);
+      mesh(new THREE.BoxGeometry(0.11, 0.055, 0.03), accent, s * 0.12, 1.0, 0.27);
+    }
+    const hans = mesh(new THREE.BoxGeometry(0.5, 0.1, 0.17), black, 0, 1.36, -0.14);
+    hans.rotation.x = -0.2;
     mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 24), accent, 0, 1.42, 0).rotation.x = Math.PI / 2;
 
     for (const [arm, s] of [[this.armL, 1], [this.armR, -1]] as const) {

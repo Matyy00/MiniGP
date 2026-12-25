@@ -10,6 +10,7 @@ import { CarModel } from "./carModel";
 import { softDotTexture } from "./textures";
 import { ItemSystem, type ItemNotice } from "./items";
 import { FIRST_LIGHT, GRID_SIZE, gridSlot, LAST_LIGHT, launchTiming, LIGHT_INTERVAL } from "./launch";
+import { celebrationOf, Fireworks } from "./celebrate";
 import { disposeScene } from "./paddock";
 import { ParticleSystem, SkidMarks } from "./particles";
 import {
@@ -17,6 +18,7 @@ import {
   type ItemType, type RaceEvent, type RacerInput,
 } from "./physics";
 import { defaultPost, type PostParams } from "./postfx";
+import { ReplayRecorder, type ReplayData } from "./replay";
 import { buildScenery, type Scenery } from "./scenery";
 import { TrackModel } from "./trackModel";
 import { buildTrackVisual, type TrackVisual } from "./trackScene";
@@ -139,6 +141,11 @@ export class RaceView implements GameView {
   private gear = 1;
   private flash = 0;
   private finishSent = false;
+  private rec = new ReplayRecorder();
+  private fireworks: Fireworks | null = null;
+  private celebrating = false;
+  private cheer = 0;
+  replay: ReplayData | null = null;
   private shot = { index: 0, time: 0, target: 0, pos: new THREE.Vector3() };
   private racers: Racer[] = [];
   private mapPath: { path: Path2D; scale: number; ox: number; oz: number; size: number } | null = null;
@@ -149,12 +156,12 @@ export class RaceView implements GameView {
   onFinish: ((r: RaceResult[]) => void) | null = null;
   minimap: HTMLCanvasElement | null = null;
 
-  constructor(readonly config: RaceConfig, env: THREE.Texture) {
+  constructor(readonly config: RaceConfig, env: THREE.Texture, detail = 1) {
     const def = trackById(config.trackId);
     const th = def.theme;
     this.model = new TrackModel(def);
     this.visual = buildTrackVisual(this.model);
-    this.scenery = buildScenery(this.model, this.visual.groundHeight);
+    this.scenery = buildScenery(this.model, this.visual.groundHeight, detail);
     this.scene.fog = new THREE.Fog(th.fog[0], th.fog[1] * 0.48, th.fog[2] * 0.63);
     this.scene.environment = env;
     // mocniejszy probe = wyraźniejsze odbicia w lakierze i na asfalcie
@@ -205,6 +212,12 @@ export class RaceView implements GameView {
 
     this.items = new ItemSystem(this.model, config.items);
     this.scene.add(this.items.group);
+    if (celebrationOf(def) === "fireworks" && !config.attract) {
+      this.fireworks = new Fireworks();
+      const p0 = this.model.pose(0, 0);
+      this.fireworks.place(p0.x, p0.z, this.model.rx[0], this.model.rz[0]);
+      this.scene.add(this.fireworks.group);
+    }
 
     // stawka: gracz + 9 rywali z różnych zespołów
     const playerDriver = driverById(config.driverId);
@@ -346,6 +359,14 @@ export class RaceView implements GameView {
 
     this.updateLaps();
     this.updatePlaces();
+    if (!attract) {
+      this.rec.sample(this.time, this.entries.map((e) => ({
+        x: e.r.x, y: e.r.y, z: e.r.z, heading: e.r.heading, place: e.r.place,
+      })));
+    }
+    this.cheer = damp(this.cheer, this.celebrating ? 1 : 0, this.celebrating ? 2.4 : 0.7, dt);
+    this.scenery.cheer(this.cheer);
+    this.fireworks?.update(dt);
     this.syncCars(dt);
     this.effects(dt);
     this.updateCamera(dt, attract);
@@ -368,6 +389,13 @@ export class RaceView implements GameView {
       if (this.phase === "finished" && !this.finishSent && (this.phaseTime > 6 || racers.every((r) => r.finished))) {
         if (this.phaseTime > 4) {
           this.finishSent = true;
+          this.replay = this.rec.build(this.config.trackId, this.entries.map((e) => ({
+            teamId: e.r.team.id,
+            driverId: e.r.driver.id,
+            code: e.r.driver.code,
+            color: e.r.team.primary,
+            isPlayer: e.r.isPlayer,
+          })), celebrationOf(this.model.def));
           this.onFinish?.(this.results());
         }
       }
@@ -419,6 +447,12 @@ export class RaceView implements GameView {
         r.finishTime = this.raceTime;
         r.item = null;
         r.roll = 0;
+        if (!this.celebrating) {
+          // pierwszy zawodnik na mecie = lider: trybuny wstają, a na nocnych torach niebo się zapala
+          this.celebrating = true;
+          this.fireworks?.start(16);
+          this.rec.finish(this.time);
+        }
         if (r.isPlayer) {
           this.phase = "finished";
           this.phaseTime = 0;
@@ -596,12 +630,17 @@ export class RaceView implements GameView {
     return (r.x - this.player.r.x) ** 2 + (r.z - this.player.r.z) ** 2 < 35 * 35;
   }
 
+  private carIndex(r: Racer) {
+    return this.entries.findIndex((e) => e.r === r);
+  }
+
   private handleEvent(ev: RaceEvent) {
     const attract = !!this.config.attract;
     const sound = !attract;
     switch (ev.type) {
       case "wall": {
         this.burst(ev.x, ev.y, ev.z, [5, 2.6, 0.6], clamp(Math.floor(ev.power), 5, 26), 12);
+        if (ev.power > 13) this.rec.mark("crash", this.time, this.carIndex(ev.r), `${ev.r.driver.code} w bandach`);
         if (ev.r.isPlayer) {
           const k = clamp(ev.power / 22, 0.15, 1);
           audio.sfx("wall", k);
@@ -646,6 +685,7 @@ export class RaceView implements GameView {
         }
         break;
       case "driftLevel":
+        if (ev.level >= 2) this.rec.mark("drift", this.time, this.carIndex(ev.r), `${ev.r.driver.code} w długim poślizgu`);
         if (ev.r.isPlayer) {
           audio.sfx("tick");
           input.rumble(0, 0.6, 80);
@@ -1083,6 +1123,7 @@ export class RaceView implements GameView {
       audio.tempo = 1;
       input.stopRumble();
     }
+    this.fireworks?.dispose();
     this.entries.forEach((e) => e.car.dispose());
     this.items.dispose();
     this.smoke.dispose();

@@ -19,11 +19,6 @@ const {
 const track = new TrackModel(TRACKS[0]);
 const dt = 1 / 120;
 
-// Część układów jeździ w drugą stronę (zgodnie z realnymi obwodami), więc
-// pozycje na trasie podajemy w "nowych" współrzędnych, a zakręty zmieniają znak.
-const REVERSED = new Set(['italy', 'japan', 'britain', 'belgium', 'monaco', 'brazil', 'austria', 'netherlands', 'emirates']);
-const arc = (m, s) => (REVERSED.has(m.def.id) ? (m.length - s) % m.length : s);
-
 function racer(model, s, velocity = 0, slot = 0) {
   const car = new Racer(slot, TEAMS[slot], DRIVERS[slot * 2], !slot, 1);
   car.lapCount = 0;
@@ -112,19 +107,15 @@ test('single held drift negotiates real left/right bends with digital inputs', (
     ['britain', 1468, 1755, [[1499, -1], [1550, 1], [1620, -1], [1694, 1], [1746, -1]]],
   ]) {
     const m = new TrackModel(TRACKS.find(t => t.id === id));
-    const rev = REVERSED.has(id);
-    const from = rev ? arc(m, end) : start;
-    const to = rev ? arc(m, start) : end;
-    const r = racer(m, from, 48);
+    const r = racer(m, start, 48);
     const events = [];
-    for (let i = 0; i < 1200 && r.s < to; i++) {
-      const hit = inputs.find(([until]) => (rev ? r.s >= arc(m, until) : r.s <= until));
-      const steer = hit ? (rev ? -hit[1] : hit[1]) : 0;
+    for (let i = 0; i < 1200 && r.s < end; i++) {
+      const steer = inputs.find(([until]) => r.s <= until)?.[1] ?? 0;
       stepRacer(r, { ...idleInput(), throttle: 1, steer, drift: true, driftPressed: i === 0 }, m, dt, e => events.push(e), true);
       assert.ok(r.drift.active && Math.abs(r.lateral) < m.halfWidth, `${id} at ${r.s}`);
       assert.equal(r.ot.active, 0);
     }
-    assert.ok(r.s >= to);
+    assert.ok(r.s >= end);
     assert.equal(events.filter(e => e.type === 'transfer').length, inputs.length - 1);
     assert.ok(r.drift.ot > 1 && r.drift.ot <= DRIFT_OT_MAX);
   }
@@ -208,17 +199,17 @@ test('all eleven cars retain drift and OT through a chicane at each speed class'
   for (const team of TEAMS) for (const cls of [0, 1, 2]) {
     const driver = DRIVERS.find(d => d.teamId === team.id);
     const r = new Racer(0, team, driver, true, cls);
-    r.place_at(track, arc(track, 820), 0);
+    r.place_at(track, 747, 0);
     r.vx = Math.sin(r.heading) * r.stats.top;
     r.vz = Math.cos(r.heading) * r.stats.top;
     let transfers = 0;
-    for (let i = 0; r.s < arc(track, 747) && i < 600; i++) {
-      stepRacer(r, { ...idleInput(), throttle: 1, steer: r.s >= arc(track, 781) ? 1 : -1, drift: true, driftPressed: i === 0 }, track, dt,
+    for (let i = 0; r.s < 820 && i < 600; i++) {
+      stepRacer(r, { ...idleInput(), throttle: 1, steer: r.s < 781 ? -1 : 1, drift: true, driftPressed: i === 0 }, track, dt,
         e => { if (e.type === 'transfer') transfers++; }, true);
       assert.ok(Math.abs(r.lateral) < track.halfWidth);
     }
     assert.equal(transfers, 1);
-    assert.ok(r.s >= arc(track, 747) && r.drift.ot > 1 && r.ot.active === 0);
+    assert.ok(r.s >= 820 && r.drift.ot > 1 && r.ot.active === 0);
   }
 });
 

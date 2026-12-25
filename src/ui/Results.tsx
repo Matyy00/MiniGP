@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { RotateCcw, Timer, Trophy } from "lucide-react";
+import { Clapperboard, RotateCcw, Timer, Trophy } from "lucide-react";
 import "./results.css";
 import type { RaceResult } from "../game/engine/RaceView";
 import { driverById } from "../game/data/drivers";
@@ -12,11 +12,12 @@ import { HelmetIcon } from "./graphics";
 import { useMenuNav } from "./useMenuNav";
 
 export function Results({
-  results, track, newRecord, onAgain, onTracks, onMenu,
+  results, track, newRecord, onReplay, onAgain, onTracks, onMenu,
 }: {
   results: RaceResult[];
   track: TrackDef;
   newRecord: boolean;
+  onReplay?: () => void;
   onAgain: () => void;
   onTracks: () => void;
   onMenu: () => void;
@@ -60,7 +61,10 @@ export function Results({
           </div>
         )}
         <div className="result-actions">
-          <BigButton autoFocusNav variant="red" onClick={onAgain}><RotateCcw /> Rewanż</BigButton>
+          {onReplay && (
+            <BigButton autoFocusNav variant="red" onClick={onReplay}><Clapperboard /> Skrót wyścigu</BigButton>
+          )}
+          <BigButton autoFocusNav={!onReplay} variant={onReplay ? undefined : "red"} onClick={onAgain}><RotateCcw /> Rewanż</BigButton>
           <BigButton onClick={onTracks}>Wybór toru</BigButton>
           <BigButton variant="dark" onClick={onMenu}>Menu</BigButton>
         </div>
