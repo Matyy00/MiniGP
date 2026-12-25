@@ -282,6 +282,25 @@ function partsGeometry(team: Team) {
   add(new THREE.TorusGeometry(0.13, 0.03, 8, 20), carbon, [0, 1.0, 0.31], [-0.35, 0, 0]);
   add(new THREE.SphereGeometry(0.095, 10, 8), carbon, [0.14, 1.01, 0.3]);
   add(arm([0.24, 0.96, -0.08], [0.15, 1.0, 0.28], 0.084), lumSuit(P));
+
+  for (const s of [1, -1]) {
+    // osłony nad przednimi kołami (2022+) — wiszą nad oponą, nie dotykają jej
+    add(box(0.34, 0.026, 0.78, 0.06), carbon, [s * 0.99, 1.07, 1.42], [0.05, 0, -s * 0.06]);
+    add(box(0.3, 0.05, 0.03), A, [s * 0.99, 1.075, 1.8], [0.05, 0, -s * 0.06]);
+    add(box(0.22, 0.04, 0.1), carbon, [s * 0.8, 1.04, 1.1], [0.05, 0, -s * 0.06]);
+    // kanały hamulcowe przy tarczach
+    add(box(0.15, 0.26, 0.3, 0.05), dark, [s * 0.78, 0.44, 1.34]);
+    add(box(0.14, 0.22, 0.26, 0.05), dark, [s * 0.78, 0.5, -1.2]);
+    // kierownice strug (bargeboardy)
+    add(box(0.02, 0.3, 0.34, 0.02), carbon, [s * 0.7, 0.5, 1.12], [0, 0, s * 0.2]);
+    add(box(0.02, 0.24, 0.24, 0.02), P, [s * 0.76, 0.46, 1.02], [0, 0, s * 0.28]);
+    // kamerki na nosie + rurka pitota
+    add(box(0.075, 0.07, 0.17, 0.03), dark, [s * 0.29, 0.57, 2.06], [0.1, 0, -s * 0.18]);
+    add(box(0.02, 0.05, 0.02), carbon, [s * 0.22, 0.55, 2.02]);
+  }
+  add(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 6), metal, [0, 0.63, 2.16], [Math.PI / 2.1, 0, 0]);
+  // światło deszczowe
+  add(box(0.11, 0.05, 0.02), "#ff3a24", [0, 0.44, -2.192]);
   return mergeGeometries(out)!;
 }
 
