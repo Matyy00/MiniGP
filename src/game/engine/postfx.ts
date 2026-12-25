@@ -110,10 +110,10 @@ const COMPOSITE = /* glsl */ `
         vec3 pos = camPos + rayDir * ((float(i) + 0.5) * stepLen);
         float h = max(pos.y, 0.0);
         float dens = fogDensity * exp(-h / max(fogHeight, 1.0));
-        float d = dens * stepLen;
+        float dd = dens * stepLen;
         float mu = max(dot(rayDir, atmoSun), 0.0);
-        inscatter += (atmoFog + atmoSunCol * (0.22 + 1.5 * pow(mu, 5.0))) * d;
-        tau += d;
+        inscatter += (atmoFog + atmoSunCol * (0.22 + 1.5 * pow(mu, 5.0))) * dd;
+        tau += dd;
       }
       float trans = exp(-tau);
       col = col * mix(1.0, trans, atmoAmt) + inscatter * atmoAmt * 0.62;

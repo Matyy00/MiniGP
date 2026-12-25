@@ -190,10 +190,10 @@ export class RaceView implements GameView {
     this.scene.add(hemi, rim, this.sun, this.sun.target);
 
     // flara słońca – widoczna tylko gdy kamera patrzy w stronę światła
-    const flareColor = new THREE.Color(th.sunColor).multiplyScalar(th.night ? 1.5 : 2.6);
+    const flareColor = new THREE.Color(th.sunColor).multiplyScalar(th.night ? 1.25 : 1.9);
     this.flare = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: softDotTexture(), color: flareColor, blending: THREE.AdditiveBlending,
+        map: softDotTexture(), color: flareColor, blending: THREE.AdditiveBlending, fog: false,
         transparent: true, depthWrite: false, depthTest: false, opacity: 0,
       }),
     );
@@ -776,7 +776,7 @@ export class RaceView implements GameView {
     const facing = camDir.dot(this.sunDirV);
     this.flare.position.copy(this.camera.position).addScaledVector(this.sunDirV, 620);
     const glow = this.config.attract ? 0.55 : 1;
-    (this.flare.material as THREE.SpriteMaterial).opacity = clamp((facing - 0.55) * 2.4, 0, 1) * 0.85 * glow;
+    (this.flare.material as THREE.SpriteMaterial).opacity = clamp((facing - 0.55) * 2.2, 0, 1) * 0.6 * glow;
   }
 
   private updateCamera(dt: number, attract: boolean) {
