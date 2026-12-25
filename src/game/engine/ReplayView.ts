@@ -183,12 +183,12 @@ export class ReplayView implements GameView {
     const kind = CAM[clip.kind];
     this.tmp.set(px, py, pz);
     if (kind === 0) {
-      // szeroki plan z trybun przy starcie
+      // szeroki plan z góry, z przodu stawki — jak z kamerki nad torem
       const near = this.model.distanceTo(px, pz, 60);
       const s = near.i >= 0 ? near.i * this.model.ds : 0;
-      const p = this.model.pose(s + 34, 24);
-      this.camPos.set(p.x, this.model.height(s + 34) + 8.5, p.z);
-      this.aim.copy(this.tmp).addScaledVector(this.fwd, 6);
+      const p = this.model.pose(s + 26, 0);
+      this.camPos.set(p.x, this.model.height(s + 26) + 9.5, p.z);
+      this.aim.copy(this.tmp).addScaledVector(this.fwd, 9);
       this.aim.y += 1;
     } else if (kind === 1) {
       // pościg z boku — widać oba samochody
