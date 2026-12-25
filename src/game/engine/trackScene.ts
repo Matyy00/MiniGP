@@ -111,7 +111,10 @@ export function buildTrackVisual(model: TrackModel): TrackVisual {
           b.quad(a, a + 1, a + cols, a + cols + 1);
         }
     }
-    tiled(b.build(), new THREE.MeshStandardMaterial({ map: asphaltTexture(theme.road), vertexColors: true, roughness: theme.night ? 0.48 : 0.73, metalness: 0.055 }));
+    tiled(b.build(), new THREE.MeshStandardMaterial({
+      map: asphaltTexture(theme.road), vertexColors: true,
+      roughness: theme.night ? 0.42 : 0.62, metalness: 0.14, envMapIntensity: theme.night ? 1.7 : 1.25,
+    }));
   }
 
   // ---------------- ślady gumy w zakrętach (jak na referencji)
@@ -169,7 +172,7 @@ export function buildTrackVisual(model: TrackModel): TrackVisual {
         for (let c = 0; c < ordered.length - 1; c++) b.quad(base[c], base[c + 1], next[c], next[c + 1]);
       }
     }
-    if (!b.empty) add(b.build(), new THREE.MeshStandardMaterial({ map: kerbTexture(), vertexColors: true, roughness: 0.59 }));
+    if (!b.empty) add(b.build(), new THREE.MeshStandardMaterial({ map: kerbTexture(), vertexColors: true, roughness: 0.42, metalness: 0.1, envMapIntensity: 1.2 }));
   }
 
   // ---------------- pobocze (trawa / chodnik / żwir)

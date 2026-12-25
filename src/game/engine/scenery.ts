@@ -669,6 +669,96 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
         });
         break;
       }
+      case "solar": {
+        // pustynna farma paneli – Bahrajn
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 52 });
+        const cells = new THREE.MeshStandardMaterial({
+          color: "#16233f", metalness: 0.86, roughness: 0.16, envMapIntensity: 1.9,
+          emissive: "#0a1730", emissiveIntensity: 0.6,
+        });
+        const frame = std("#98a2b6", { metalness: 0.7, roughness: 0.35 });
+        const rows = 6;
+        const cols = 9;
+        const panelGeo = box(4.1, 0.13, 2.3);
+        const panels = new THREE.InstancedMesh(panelGeo, cells, rows * cols);
+        const postGeo = new THREE.CylinderGeometry(0.07, 0.09, 2.4, 6);
+        const posts = new THREE.InstancedMesh(postGeo, frame, rows * cols);
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.62, 0, 0));
+        const one = new THREE.Vector3(1, 1, 1);
+        let k = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const px = (c - (cols - 1) / 2) * 5.1;
+            const pz = (r - (rows - 1) / 2) * 4.3;
+            m.compose(new THREE.Vector3(px, 2.1, pz), q, one);
+            panels.setMatrixAt(k, m);
+            m.compose(new THREE.Vector3(px + 1.6, 1.15, pz), new THREE.Quaternion(), one);
+            posts.setMatrixAt(k, m);
+            k++;
+          }
+        }
+        panels.castShadow = true;
+        panels.receiveShadow = true;
+        panels.instanceMatrix.needsUpdate = true;
+        posts.instanceMatrix.needsUpdate = true;
+        g.add(panels, posts);
+        mesh(box(2.2, 1.4, 1.2, 0.2), std("#d9dde6", { metalness: 0.4, roughness: 0.5 }), g, -cols * 2.4, 0.7, rows * 2.6);
+        break;
+      }
+      case "pagoda": {
+        // chiński pawilon: kamienna podstawa, czerwone ściany, złote dachy
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 16 });
+        const stone = std("#b8b3a6", { roughness: 0.9 });
+        const red = std("#b7242c", { roughness: 0.55, emissive: "#3a0708", emissiveIntensity: 0.35 });
+        const roof = std("#2b6b52", { roughness: 0.45, metalness: 0.15 });
+        const gold = std("#e0b23c", { metalness: 0.85, roughness: 0.22 });
+        const lantern = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.1, 0.35) });
+        mesh(box(13, 1.1, 13, 0.2), stone, g, 0, 0.55, 0);
+        let y = 1.1;
+        for (let t = 0; t < 4; t++) {
+          const w = 9.4 - t * 1.9;
+          const h = 3.5 - t * 0.25;
+          mesh(box(w, h, w), red, g, 0, y + h / 2, 0);
+          for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            const light = mesh(new THREE.SphereGeometry(0.32, 10, 8), lantern, g, (sx * w) / 2.1, y + h * 0.72, (sz * w) / 2.1, false);
+            light.scale.y = 1.35;
+          }
+          y += h;
+          const eave = mesh(new THREE.ConeGeometry(w * 0.92, 1.35, 4, 1), roof, g, 0, y + 0.5, 0);
+          eave.rotation.y = Math.PI / 4;
+          y += 1.15;
+          mesh(new THREE.TorusGeometry(w * 0.62, 0.09, 5, 24), gold, g, 0, y - 0.15, 0, false).rotation.x = Math.PI / 2;
+        }
+        mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.4, 8), gold, g, 0, y + 1.7, 0);
+        mesh(new THREE.SphereGeometry(0.55, 14, 12), gold, g, 0, y + 3.5, 0);
+        break;
+      }
+      case "tower": {
+        // wieża obserwacyjna w stylu COTA
+        const { g, x, z } = beside(lm.at, lm.side, lm.dist);
+        excl.push({ x, z, r: 20 });
+        const steelT = std("#3a4250", { metalness: 0.72, roughness: 0.32 });
+        const white = std("#eef2f8", { metalness: 0.25, roughness: 0.42 });
+        const glass = new THREE.MeshStandardMaterial({
+          color: "#9fd4ff", metalness: 0.4, roughness: 0.08, emissive: "#1b4a70", emissiveIntensity: 0.8,
+        });
+        mesh(new THREE.CylinderGeometry(5.4, 6.4, 4, 16), white, g, 0, 2, 0);
+        mesh(new THREE.CylinderGeometry(1.9, 2.7, 40, 14), steelT, g, 0, 24, 0);
+        mesh(new THREE.CylinderGeometry(7.6, 6.4, 4.6, 20), glass, g, 0, 46, 0, false);
+        mesh(new THREE.CylinderGeometry(8.2, 8.2, 0.7, 20), white, g, 0, 48.7, 0);
+        const ring = mesh(new THREE.TorusGeometry(7.9, 0.34, 8, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.1, 0.35, 0.4) }), g, 0, 45.2, 0, false);
+        ring.rotation.x = Math.PI / 2;
+        mesh(new THREE.CylinderGeometry(0.25, 0.45, 9, 8), white, g, 0, 53, 0);
+        mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 0.5, 0.45) }), g, 0, 57.6, 0, false);
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 5), white, g, Math.cos(ang) * 7.1, 51.5, Math.sin(ang) * 7.1);
+        }
+        break;
+      }
     }
   }
 

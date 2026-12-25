@@ -40,20 +40,34 @@ export class Grove {
     });
     // Face the camera in the colour pass. The shadow pass uses the original
     // sun-facing matrices, so shadows don't swivel when the camera turns.
+    const sunXZ = new THREE.Vector2(this.theme.sunDir[0], this.theme.sunDir[2]).normalize();
+    const glowStrength = this.theme.night ? 0.14 : 0.62;
     mat.onBeforeCompile = shader => {
       shader.uniforms.breeze = this.time;
-      shader.vertexShader = "uniform float breeze;\n" + shader.vertexShader.replace("#include <project_vertex>", `
+      shader.uniforms.uSunXZ = { value: sunXZ };
+      shader.uniforms.uGlow = { value: glowStrength };
+      shader.uniforms.uWarm = { value: new THREE.Color(this.theme.sunColor) };
+      shader.vertexShader = "uniform float breeze;\nuniform vec2 uSunXZ;\nvarying float vSunGlow;\n" + shader.vertexShader.replace("#include <project_vertex>", `
         vec3 centre = instanceMatrix[3].xyz;
         vec2 direction = normalize(cameraPosition.xz - centre.xz);
         vec2 right = vec2(direction.y, -direction.x);
         float width = length(instanceMatrix[0].xyz);
         float wave = 0.011 * position.y * sin(breeze * 1.65 + centre.x * 0.44 + centre.z);
+        // światło przechodzące przez liście: im słońce bardziej za drzewem, tym mocniejszy poblask
+        vSunGlow = pow(max(dot(direction, uSunXZ), 0.0), 3.0) * (0.65 + 0.35 * position.y);
         centre.xz += right * width * (position.x + wave);
         centre.y += position.y * instanceMatrix[1].y;
         vec4 mvPosition = modelViewMatrix * vec4(centre, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         if (mvPosition.z < -490.0) gl_Position = vec4(3.0, 3.0, 3.0, 1.0);
       `);
+      // rozproszenie podpowierzchniowe (subsurface scattering) dla listowia
+      shader.fragmentShader = "uniform float uGlow;\nuniform vec3 uWarm;\nvarying float vSunGlow;\n" + shader.fragmentShader.replace(
+        "#include <tonemapping_fragment>",
+        `gl_FragColor.rgb *= 1.0 + vSunGlow * uGlow;
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * uWarm * 1.22, vSunGlow * uGlow * 0.55);
+         #include <tonemapping_fragment>`,
+      );
     };
     for (const [tile, matrices] of this.batches) {
       const geo = new THREE.PlaneGeometry(1, 1).translate(tile === 6 ? kinds.palm[3] : 0, 0.5, 0);

@@ -10,10 +10,19 @@ export interface PostParams {
   vignette: number;
   flash: number;
   splash: number;
+  /** kierunek słońca (świat) – potrzebny do rozpraszania w mgle */
+  sunDir: [number, number, number];
+  sunColor: string;
+  /** kolor i gęstość mgły wolumetrycznej (wysokościowej) */
+  fogColor: string;
+  fogDensity: number;
+  fogHeight: number;
+  atmo: number;
 }
 
 export const defaultPost = (): PostParams => ({
   focus: 12, range: 45, dof: 1, bloom: 0.7, speed: 0, saturation: 1.12, vignette: 0.28, flash: 0, splash: 0,
+  sunDir: [0.45, 0.75, 0.35], sunColor: "#fff1d6", fogColor: "#bfe0fb", fogDensity: 0.0011, fogHeight: 60, atmo: 0.5,
 });
 
 const VERT = /* glsl */ `
@@ -53,6 +62,9 @@ const COMPOSITE = /* glsl */ `
   uniform sampler2D tScene, tBlur, tBloom, tDepth;
   uniform float near, far, focus, range, dof, bloom, speed, saturation, vignette, flash, time;
   uniform float aspect, splash;
+  uniform mat4 invProj, camMatrix;
+  uniform vec3 camPos, atmoSun, atmoSunCol, atmoFog;
+  uniform float fogDensity, fogHeight, atmo;
   varying vec2 vUv;
 
   float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -81,6 +93,32 @@ const COMPOSITE = /* glsl */ `
 
     vec2 dirc = uv - vec2(0.5, 0.52);
     float r = length(dirc * vec2(aspect, 1.0));
+
+    // ---- mgła wolumetryczna: wysokościowa, z rozpraszaniem w stronę słońca
+    // niebo nie jest zamglone – mgła liczy się tylko dla geometrii
+    float skyMask = smoothstep(0.99985, 0.99999, texture2D(tDepth, uv).x);
+    float atmoAmt = atmo * (1.0 - skyMask);
+    if (atmoAmt > 0.001) {
+      vec4 vp = invProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+      vec3 viewDir = normalize(vp.xyz / vp.w);
+      vec3 rayDir = normalize(mat3(camMatrix) * viewDir);
+      float rayLen = min(dist / max(0.22, -viewDir.z), 900.0);
+      float tau = 0.0;
+      vec3 inscatter = vec3(0.0);
+      float stepLen = rayLen / 4.0;
+      for (int i = 0; i < 4; i++) {
+        vec3 pos = camPos + rayDir * ((float(i) + 0.5) * stepLen);
+        float h = max(pos.y, 0.0);
+        float dens = fogDensity * exp(-h / max(fogHeight, 1.0));
+        float d = dens * stepLen;
+        float mu = max(dot(rayDir, atmoSun), 0.0);
+        inscatter += (atmoFog + atmoSunCol * (0.22 + 1.5 * pow(mu, 5.0))) * d;
+        tau += d;
+      }
+      float trans = exp(-tau);
+      col = col * mix(1.0, trans, atmoAmt) + inscatter * atmoAmt * 0.62;
+    }
+
     if (speed > 0.01) {
       float amt = speed * 0.07;
       float w = smoothstep(0.25, 0.85, r);
@@ -158,6 +196,10 @@ export class PostFX {
       near: { value: 0.3 }, far: { value: 3000 }, focus: { value: 10 }, range: { value: 40 }, dof: { value: 1 },
       bloom: { value: 0.7 }, speed: { value: 0 }, saturation: { value: 1.1 }, vignette: { value: 0.3 },
       flash: { value: 0 }, splash: { value: 0 }, time: { value: 0 }, aspect: { value: 1.7 },
+      invProj: { value: new THREE.Matrix4() }, camMatrix: { value: new THREE.Matrix4() },
+      camPos: { value: new THREE.Vector3() }, atmoSun: { value: new THREE.Vector3(0, 1, 0) },
+      atmoSunCol: { value: new THREE.Color("#fff1d6") }, atmoFog: { value: new THREE.Color("#bfe0fb") },
+      fogDensity: { value: 0.0011 }, fogHeight: { value: 60 }, atmo: { value: 0.5 },
     });
     this.quad = new THREE.Mesh(geo, this.copy);
     this.quad.frustumCulled = false;
@@ -243,6 +285,17 @@ export class PostFX {
     u.splash.value = p.splash;
     u.time.value = time % 100;
     u.aspect.value = this.w / this.h;
+    // atmosfera: macierze kamery do odtworzenia promienia z bufora głębi
+    camera.updateMatrixWorld();
+    u.invProj.value.copy(camera.projectionMatrixInverse);
+    u.camMatrix.value.copy(camera.matrixWorld);
+    u.camPos.value.setFromMatrixPosition(camera.matrixWorld);
+    u.atmoSun.value.set(...p.sunDir).normalize();
+    u.atmoSunCol.value.set(p.sunColor);
+    u.atmoFog.value.set(p.fogColor);
+    u.fogDensity.value = p.fogDensity;
+    u.fogHeight.value = p.fogHeight;
+    u.atmo.value = this.high ? p.atmo : 0;
     this.pass(r, this.composite, null);
   }
 

@@ -26,7 +26,11 @@ export class PodiumView implements GameView {
 
   constructor(env: THREE.Texture, podium: { driverId: string; teamId: string }[]) {
     this.scene.environment = env;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.64;
+    this.post.atmo = 0.28;
+    this.post.fogColor = "#2a3350";
+    this.post.fogDensity = 0.0016;
+    this.post.fogHeight = 40;
     buildPaddock(this.scene);
 
     const spots = [

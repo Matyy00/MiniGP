@@ -31,7 +31,13 @@ export class ShowroomView implements GameView {
 
   constructor(env: THREE.Texture) {
     this.scene.environment = env;
-    this.scene.environmentIntensity = 0.43;
+    this.scene.environmentIntensity = 0.48;
+    // w garażu mgła tylko delikatnie – scena jest zamknięta
+    this.post.atmo = 0.16;
+    this.post.fogColor = "#20263a";
+    this.post.fogDensity = 0.004;
+    this.post.fogHeight = 8;
+    this.post.bloom = 0.8;
     buildGarage(this.scene);
     this.scene.add(this.turntable);
     this.camera.position.set(7, 3, 9);

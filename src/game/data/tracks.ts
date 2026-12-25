@@ -1,7 +1,8 @@
 export type TreeKind = "oak" | "tall" | "pine" | "sakura" | "palm" | "bush" | "tuft" | "cypress";
 export type LandmarkType =
   | "ferris" | "bull" | "sphere" | "casino" | "arch" | "footbridge" | "sign" | "turbines"
-  | "lighthouse" | "yas" | "yachts" | "banking" | "flags" | "torii" | "balloon";
+  | "lighthouse" | "yas" | "yachts" | "banking" | "flags" | "torii" | "balloon"
+  | "solar" | "pagoda" | "tower";
 
 export interface Theme {
   sky: [string, string, string];
@@ -289,6 +290,78 @@ export const TRACKS: TrackDef[] = [
       { type: "yas", at: 0.66, side: 1, dist: 0 },
       { type: "yachts", at: 0.72, side: -1, dist: 40 },
       { type: "yachts", at: 0.64, side: -1, dist: 45 },
+    ],
+  },
+  {
+    id: "bahrain", name: "Sakhir Dunes GP", circuit: "Nocna pustynia", difficulty: 2,
+    description: "Pustynny tor w blasku reflektorów. Długie proste, ostre hamowania i piasek czekający za bandą.",
+    halfWidth: 8, runoff: 5.5,
+    theme: theme({
+      sky: ["#070a22", "#161c4a", "#4a3157"], night: true, clouds: 0.14,
+      sunColor: "#c9d8ff", sunDir: [0.42, 0.7, -0.32], sunIntensity: 1.35,
+      hemi: ["#93a4dc", "#6a5636", 1.25], fog: ["#241f3c", 150, 820],
+      grass: ["#c8a86c", "#bc9a5f"], verge: "sand", road: "#3c4048",
+      kerb: ["#e3141f", "#f7f7f7"], barrier: "tecpro", gravel: true,
+      trees: { kinds: ["palm", "palm", "tuft", "bush"], density: 0.65, near: 0.5 },
+      foliage: ["#3f7a48", "#4f8d52", "#356b40", "#5c9a58"],
+      backdrop: { kind: "dunes", color: "#5c4630", height: 26 }, hills: 7, buildings: "modern",
+      crowd: ["#e3141f", "#ffffff", "#0f7a3d", "#111318", "#c8a86c", "#e3141f"],
+    }),
+    elevation: [[0, 0], [0.18, 1.5], [0.42, -0.8], [0.66, 1.8], [0.86, 0]],
+    items: [0.16, 0.38, 0.61, 0.84], boosts: [0.12, 0.72, 0.9],
+    grandstands: [[0.005, -1], [0.03, 1], [0.9, -1], [0.46, -1]],
+    landmarks: [
+      { type: "solar", at: 0.36, side: -1, dist: 78 },
+      { type: "flags", at: 0.0, side: 1, dist: 6 },
+      { type: "balloon", at: 0.63, side: -1, dist: 70 },
+    ],
+  },
+  {
+    id: "china", name: "Jade Dragon GP", circuit: "Ślimak we mgle", difficulty: 3,
+    description: "Wilgotne powietrze, czerwone pawilony i słynna spirala, która nie wybacza nadmiernej odwagi.",
+    halfWidth: 8, runoff: 5,
+    theme: theme({
+      sky: ["#6d9cbd", "#b9d3de", "#efe9dc"], clouds: 0.8,
+      sunColor: "#fff0d8", sunDir: [-0.35, 0.66, 0.32], sunIntensity: 2.05,
+      hemi: ["#e8f1f4", "#5e6b50", 1.32], fog: ["#dbe4e4", 120, 720],
+      grass: ["#5ba34c", "#4f9540"], road: "#4d5158",
+      trees: { kinds: ["oak", "tall", "bush", "sakura"], density: 0.95, near: 0.6 },
+      foliage: ["#2f7a3c", "#3d8f45", "#276a36", "#4aa04d"],
+      backdrop: { kind: "hills", color: "#6d8578", height: 46 }, hills: 6, buildings: "village",
+      crowd: ["#e6222d", "#ffcf3f", "#e6222d", "#f6f1e6", "#1a1d24"],
+    }),
+    elevation: [[0, 0.5], [0.12, -1], [0.3, 1.2], [0.55, 0.2], [0.78, 1.6], [0.92, 0.4]],
+    items: [0.14, 0.37, 0.58, 0.81], boosts: [0.05, 0.63],
+    grandstands: [[0.0, -1], [0.02, 1], [0.11, -1], [0.34, -1], [0.69, 1], [0.93, -1]],
+    landmarks: [
+      { type: "pagoda", at: 0.44, side: 1, dist: 34 },
+      { type: "pagoda", at: 0.66, side: -1, dist: 46 },
+      { type: "footbridge", at: 0.24, side: 1, dist: 0 },
+      { type: "balloon", at: 0.86, side: -1, dist: 66 },
+    ],
+  },
+  {
+    id: "cota", name: "Lone Star Hills GP", circuit: "Teksański rollercoaster", difficulty: 2,
+    description: "Podjazd na pierwszą szykanę zapiera dech, a wieża obserwacyjna widać z każdego zakrętu.",
+    halfWidth: 8.5, runoff: 6,
+    theme: theme({
+      sky: ["#2d7fe0", "#8cc6f2", "#f6e8c9"], clouds: 0.52, sunColor: "#fff2cf",
+      sunDir: [0.32, 0.82, -0.24], sunIntensity: 2.8,
+      hemi: ["#d8ecff", "#8a8a58", 1.3], fog: ["#dce9f2", 210, 1100],
+      grass: ["#9aa851", "#89a043"], road: "#4a4e57",
+      trees: { kinds: ["oak", "oak", "bush", "tuft"], density: 0.8, near: 0.45 },
+      foliage: ["#6f8f36", "#7fa03c", "#5f7d30", "#8fae48"],
+      backdrop: { kind: "hills", color: "#8b9468", height: 72 }, hills: 9, buildings: "village",
+      crowd: ["#d8232a", "#ffffff", "#1b3d8f", "#ffcf3f", "#d8232a", "#0b1220"],
+    }),
+    elevation: [[0, 0], [0.06, 9.5], [0.17, 11], [0.3, 3], [0.48, -1.5], [0.63, 2.5], [0.82, 1], [0.93, 0.4]],
+    items: [0.15, 0.39, 0.62, 0.85], boosts: [0.22, 0.58, 0.95],
+    grandstands: [[0.0, -1], [0.025, 1], [0.21, -1], [0.55, -1], [0.9, 1]],
+    landmarks: [
+      { type: "tower", at: 0.28, side: 1, dist: 44 },
+      { type: "flags", at: 0.0, side: -1, dist: 7 },
+      { type: "balloon", at: 0.72, side: -1, dist: 78 },
+      { type: "arch", at: 0.05, side: 1, dist: 0 },
     ],
   },
 ];

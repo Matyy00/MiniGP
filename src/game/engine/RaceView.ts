@@ -7,6 +7,7 @@ import { TEAMS, teamById } from "../data/teams";
 import { trackById } from "../data/tracks";
 import { AIDriver } from "./ai";
 import { CarModel } from "./carModel";
+import { softDotTexture } from "./textures";
 import { ItemSystem, type ItemNotice } from "./items";
 import { FIRST_LIGHT, GRID_SIZE, gridSlot, LAST_LIGHT, launchTiming, LIGHT_INTERVAL } from "./launch";
 import { disposeScene } from "./paddock";
@@ -112,6 +113,8 @@ export class RaceView implements GameView {
   private sparks = new ParticleSystem(900, true);
   private skids = new SkidMarks();
   private sun: THREE.DirectionalLight;
+  private flare!: THREE.Sprite;
+  private sunDirV = new THREE.Vector3(0.45, 0.75, 0.35);
   private post = defaultPost();
   private phase: Phase = "intro";
   private phaseTime = 0;
@@ -154,7 +157,18 @@ export class RaceView implements GameView {
     this.scenery = buildScenery(this.model, this.visual.groundHeight);
     this.scene.fog = new THREE.Fog(th.fog[0], th.fog[1] * 0.48, th.fog[2] * 0.63);
     this.scene.environment = env;
-    this.scene.environmentIntensity = th.night ? 0.56 : 0.39;
+    // mocniejszy probe = wyraźniejsze odbicia w lakierze i na asfalcie
+    this.scene.environmentIntensity = th.night ? 0.7 : 0.52;
+
+    // mgła wolumetryczna + rozpraszanie słońca w post-processingu
+    this.post.atmo = th.night ? 0.72 : 0.55;
+    this.post.fogColor = th.fog[0];
+    this.post.fogDensity = th.night ? 0.0013 : th.fog[2] > 1000 ? 0.00042 : 0.00062;
+    this.post.fogHeight = th.night ? 46 : 78;
+    this.post.sunColor = th.sunColor;
+    this.post.sunDir = th.sunDir;
+    this.post.saturation = th.saturation + 0.05;
+    this.post.bloom = th.night ? 0.98 : 0.84;
     this.scene.add(this.visual.group, this.scenery.group, this.smoke.points, this.sparks.points, this.skids.mesh);
 
     const hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.8);
@@ -171,8 +185,23 @@ export class RaceView implements GameView {
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = -0.00023;
     this.sun.shadow.normalBias = 0.031;
-    this.sun.shadow.radius = 1.85;
+    this.sun.shadow.radius = 2.6;
+    this.sun.shadow.blurSamples = 12;
     this.scene.add(hemi, rim, this.sun, this.sun.target);
+
+    // flara słońca – widoczna tylko gdy kamera patrzy w stronę światła
+    const flareColor = new THREE.Color(th.sunColor).multiplyScalar(th.night ? 1.5 : 2.6);
+    this.flare = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: softDotTexture(), color: flareColor, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, depthTest: false, opacity: 0,
+      }),
+    );
+    this.flare.scale.set(320, 320, 1);
+    this.flare.frustumCulled = false;
+    this.flare.renderOrder = 5;
+    this.scene.add(this.flare);
+    this.sunDirV.set(...th.sunDir).normalize();
 
     this.items = new ItemSystem(this.model, config.items);
     this.scene.add(this.items.group);
@@ -320,6 +349,7 @@ export class RaceView implements GameView {
     this.syncCars(dt);
     this.effects(dt);
     this.updateCamera(dt, attract);
+    this.updateFlare();
     this.scenery.update(this.time, dt, this.camera);
     this.visual.update(this.time, this.camera);
     this.smoke.update(dt);
@@ -700,8 +730,13 @@ export class RaceView implements GameView {
     const speed01 = Math.min(1.45, Math.abs(r.vf) / r.stats.top);
     const revving = this.phase === "countdown" ? (this.throttleSince !== null ? 0.42 + Math.sin(this.time * 30) * 0.03 : 0) : speed01;
     this.gear = audio.updateEngine(revving, this.phase === "countdown" ? (this.throttleSince !== null ? 1 : 0) : inp.throttle, r.boosting);
-    const skid = racing && !r.airborne && (r.drift.active || r.spin.time > 0 || (inp.brake > 0.5 && r.vf > 22)) ? 1 : 0;
-    audio.setSkid(skid);
+    const slip = !racing || r.airborne ? 0
+      : r.spin.time > 0 ? 1
+      : r.drift.active ? 0.62 + r.drift.level * 0.1
+      : inp.brake > 0.5 && r.vf > 22 ? 0.55
+      : Math.abs(r.steer) > 0.7 && Math.abs(r.vf) > r.stats.top * 0.82 ? 0.28
+      : 0;
+    audio.setTyre(slip, Math.min(1, Math.abs(r.vf) / r.stats.top), r.surface);
     const camDir = this.camera.getWorldDirection(this.tmp);
     const rx = -camDir.z;
     const rz = camDir.x;
@@ -734,6 +769,15 @@ export class RaceView implements GameView {
   }
 
   // ------------------------------------------------------------------ kamera
+
+  /** Flara słońca tuż przed kamerą – liczona z kierunku światła w motywie toru. */
+  private updateFlare() {
+    const camDir = this.camera.getWorldDirection(this.tmp);
+    const facing = camDir.dot(this.sunDirV);
+    this.flare.position.copy(this.camera.position).addScaledVector(this.sunDirV, 620);
+    const glow = this.config.attract ? 0.55 : 1;
+    (this.flare.material as THREE.SpriteMaterial).opacity = clamp((facing - 0.55) * 2.4, 0, 1) * 0.85 * glow;
+  }
 
   private updateCamera(dt: number, attract: boolean) {
     const r = this.player.r;

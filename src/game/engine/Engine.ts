@@ -33,7 +33,8 @@ export class Engine {
     this.hdr = this.renderer.extensions.has("EXT_color_buffer_float");
     if (!this.hdr) this.post.useLdr();
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // miękkie, filtrowane cienie kierunkowe (PCF z interpolacją)
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.domElement.className = "absolute inset-0 h-full w-full block";
     container.appendChild(this.renderer.domElement);

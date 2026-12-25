@@ -5,20 +5,21 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #070c1a;
+  /* przezroczysty kadr: w tle gra prawdziwy wyścig (attract mode) */
+  background: transparent;
   font-family: var(--font-display);
   isolation: isolate;
 }
 .title-art, .title-shade, .title-ui, .petals { position: absolute; inset: 0; }
 .title-art {
-  background: url("../assets/cherry-sprint.jpg") 62% 47% / cover no-repeat;
+  background: radial-gradient(ellipse at 72% 42%, #9fd2ff1f 0%, transparent 58%);
   transform-origin: 74% 55%;
   animation: race-camera 18s alternate infinite ease-in-out;
 }
 .title-shade {
-  background: linear-gradient(95deg, #060b1aef 0%, #060d1fb8 18%, #060d1f00 49%),
-    linear-gradient(0deg, #040919db 0%, #080d1c00 20%),
-    radial-gradient(ellipse at 70% 39%, transparent 46%, #03071861 100%);
+  background: linear-gradient(95deg, #060b1aef 0%, #060d1f9c 22%, #060d1f00 52%),
+    linear-gradient(0deg, #040919e6 0%, #080d1c00 26%),
+    radial-gradient(ellipse at 72% 40%, transparent 52%, #0307184d 100%);
 }
 .petals { pointer-events: none; overflow: hidden; }
 .petals i {

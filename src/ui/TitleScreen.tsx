@@ -193,10 +193,12 @@ const petals = Array.from({ length: 16 }, (_, i) => <i key={i} style={{
 
 export function TitleScreen(props: MenuProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  // płatki tylko tam, gdzie w tle faktycznie kwitną wiśnie
+  const cherry = TRACKS[props.preview]?.theme.trees.kinds.includes("sakura");
   return (
     <div className="title-stage">
       <div className="title-art" />
-      <div aria-hidden="true" className="petals">{petals}</div>
+      {cherry && <div aria-hidden="true" className="petals">{petals}</div>}
       <div className="title-shade" />
       {panel ? <MenuDialog mode={panel} settings={props.settings} onSettings={props.onSettings} onClose={() => setPanel(null)} />
         : <TitleMenu {...props} open={setPanel} />}

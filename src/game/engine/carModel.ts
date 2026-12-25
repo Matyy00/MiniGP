@@ -449,7 +449,11 @@ export class CarModel {
     this.distant.visible = false;
     this.root.add(this.distant);
     const paint = cachedMat(`paint-${team.id}`, () =>
-      new THREE.MeshStandardMaterial({ map: liveryTexture(team), roughness: 0.255, metalness: 0.21 }),
+      // lakier: metalik + przezroczysty clearcoat, czyli wyraźne odbicia otoczenia
+      new THREE.MeshPhysicalMaterial({
+        map: liveryTexture(team), roughness: 0.34, metalness: 0.42,
+        clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.45,
+      }),
     );
     const body = new THREE.Mesh(cachedGeo("body", bodyGeometry), paint);
     const parts = new THREE.Mesh(cachedGeo(`parts-${team.id}`, () => partsGeometry(team)), partsMat);

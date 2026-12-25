@@ -52,6 +52,7 @@ function save(key: string, value: unknown) {
 export default function App() {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
+  const attractTrack = useRef<string | null>(null);
   const pausedRef = useRef(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,16 +127,15 @@ export default function App() {
 
   useEffect(() => save("minigp-selection", sel), [sel]);
 
-  // tło 3D dla menu
+  // tło 3D dla menu: w tytule i w podglądzie toru leci prawdziwy wyścig (attract mode)
   useEffect(() => {
     const e = engine.current;
     if (!e || !ready) return;
-    if (screen === "title" || screen === "track") {
+    if (screen === "title" || screen === "demo") {
       audio.music("menu");
-      e.idle();
-    }
-    if (screen === "demo") {
       const track = TRACKS[preview];
+      if (attractTrack.current === track.id) return;
+      attractTrack.current = track.id;
       const timer = window.setTimeout(() => {
         e.startRace(
           { trackId: track.id, teamId: "ignis", driverId: "voss", cls: 1, laps: 99, items: true, attract: true },
@@ -144,6 +144,11 @@ export default function App() {
         );
       }, 30);
       return () => clearTimeout(timer);
+    }
+    attractTrack.current = null;
+    if (screen === "track") {
+      audio.music("menu");
+      e.idle();
     }
     if (screen === "car" || screen === "driver") {
       audio.music("menu");
@@ -174,6 +179,7 @@ export default function App() {
     if (!e) return;
     const track = trackById(selection.trackId);
     unpause();
+    attractTrack.current = null;
     setRace(null);
     setScreen("race");
     setLoading(track.name);
