@@ -1,0 +1,79 @@
+.finish-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 40%, #070e21ca 55%, #080f23ed 78%, #070e21fa);
+}
+.race-results {
+  position: absolute;
+  top: 4.5%;
+  right: 3.8vw;
+  width: 41vw;
+  height: 91%;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2vh;
+  font-family: var(--font-display);
+}
+.race-results h1 {
+  font-size: clamp(26px, min(3.72vw, 6.8vh), 70px);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1.18;
+}
+.finish-track {
+  font-size: clamp(11px, min(1.12vw, 1.94vh), 18px);
+  color: #e0e9ff;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.finish-track::before {
+  content: ""; display: inline-block; width: 1.38em; height: .82em; margin-right: .6em;
+  background: repeating-linear-gradient(90deg,#ff2437 0 25%,transparent 25% 36%);
+  transform: skewX(-18deg);
+}
+.race-results ol { display: grid; min-height: 0; flex: 1; gap: .34vh; overflow: auto; grid-auto-rows: minmax(23px, 1fr); }
+.race-results li {
+  display: flex;
+  align-items: center;
+  padding: 0 .67em;
+  gap: .56em;
+  background: #738fb423;
+  border-radius: 5px;
+  font-size: clamp(13px, min(1.22vw, 2.2vh), 24px);
+  font-weight: 800;
+  font-style: italic;
+}
+.race-results i { width: 1.34em; font-weight: 900; text-align: center; font-size: 1.14em; }
+.race-results li:first-child:not(.my-time) i { color: #ffdf58; }
+.race-results li:nth-child(3):not(.my-time) i { color: #ffad6e; }
+.race-results .team-paint { height: 63%; width: .32em; }
+.race-results li svg { height: 77%; max-width: 2.52em; }
+.race-results strong { text-transform: uppercase; }
+.race-results small { font-size: .82em; opacity: .7; font-weight: 600; font-style: normal; }
+.race-results time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.race-results li.my-time { background: #f6f9ff; color: #0b152e; }
+.lap-result { display: flex; align-items: center; gap: .7em; font-size: clamp(12px, min(1.1vw, 2vh), 20px); }
+.lap-result svg { width: 1.48em; height: auto; }
+.lap-result strong { color: white; font-size: 1.3em; font-style: italic; margin-left: auto; }
+.record-lap { color: #ffdc6f; }
+.result-actions { display: grid; grid-template-columns: 1.42fr 1.5fr 1fr; gap: 1vw; padding-inline: 4px; }
+.result-actions .gp-button { white-space: nowrap; font-size: clamp(13px, min(1.25vw, 2.44vh), 23px) !important; padding: .8em .2em !important; }
+.result-actions .gp-button > span { justify-content: center; }
+@media (max-height: 515px) {
+  .race-results { top: 3%; height: 94%; gap: 1.2vh; }
+  .race-results small, .finish-track { display: none; }
+  .race-results ol { grid-auto-rows: minmax(18px,1fr); }
+  .result-actions .gp-button { padding: .5em .1em !important; }
+}
+@media (max-aspect-ratio: 11/10) {
+  .finish-overlay { background: linear-gradient(transparent 23%, #080f23ea 44%, #070e21); }
+  .race-results { top: 36%; height: 61%; width: 92vw; gap: 1.35vh; }
+  .race-results li { gap: .42em; padding: 0 .55em; font-size: clamp(11px, 3vw, 18px); }
+  .result-actions { gap: 2.7vw; }
+  .race-results ol { grid-auto-rows: minmax(21px,1fr); }
+}
+@media (max-width: 365px), (max-width: 920px) and (min-aspect-ratio: 11/10) {
+  .race-results small { display: none; }
+  .result-actions .gp-button { font-size: 12px !important; }
+}
