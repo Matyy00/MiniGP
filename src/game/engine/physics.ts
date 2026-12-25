@@ -269,9 +269,15 @@ export function stepRacer(r: Racer, inp: RacerInput, track: TrackModel, dt: numb
   if (r.slow > 0) max *= 0.66;
   if (off && !boosting) max *= gravel ? 0.46 : 0.62;
   else if (kerbHere) max *= 0.985;
+  let driftOnStraight = 0;
   if (d.active) {
     const curvature = Math.abs(track.curv[track.idx(r.s + speed * 0.16)]);
     max *= 0.99 - smoothstep(0.032, 0.07, curvature) * 0.26;
+    // Drift kosztuje prędkość: im dłużej go trzymasz i im prostszy jest łuk,
+    // tym większa strata. Na prostej drift jest więc czystą stratą czasu.
+    driftOnStraight = 1 - smoothstep(0.006, 0.05, curvature);
+    const scrub = 0.05 + 0.06 * (d.ot / DRIFT_OT_MAX) + 0.11 * driftOnStraight;
+    max *= 1 - Math.min(0.24, scrub);
   }
 
   const slope = ((track.height(r.s + 3) - track.height(r.s - 3)) / 6) * (fx * track.tx[r.idx] + fz * track.tz[r.idx]);
@@ -285,6 +291,7 @@ export function stepRacer(r: Racer, inp: RacerInput, track: TrackModel, dt: numb
     if (vf > 0.5) vf -= 36 * brake * dt;
     else vf = Math.max(-13, vf - st.accel * 0.55 * brake * dt);
   }
+  if (d.active) vf -= (2.1 + 2.7 * driftOnStraight + 1.1 * (d.ot / DRIFT_OT_MAX)) * dt;
   if (throttle <= 0 && brake <= 0 && !boosting) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (4 + Math.abs(vf) * 0.1) * dt);
   if (vf > max) vf = Math.max(max, vf - ((vf - max) * (boosting ? 1.4 : 2.3) + 3) * dt);
   // A nudge from the next row shouldn't turn a mistimed launch into a boost.
@@ -365,7 +372,11 @@ function updateDrift(r: Racer, inp: RacerInput, track: TrackModel, dt: number, e
     d.wiggleTimer = 0.32;
     emit({ type: "transfer", r });
   }
-  const rate = (0.95 + Math.max(0, r.steer * d.dir) * 0.75 + (d.wiggleTimer > 0 ? 0.5 : 0)) * (r.driver.perk === "drift" ? 1.28 : 1);
+  // Ładowanie OVERTAKE zależy od tego, jak bardzo droga faktycznie skręca —
+  // drift na prostej prawie nic nie daje.
+  const bendAmt = smoothstep(0.008, 0.05, Math.abs(curve));
+  const rate = (0.95 + Math.max(0, r.steer * d.dir) * 0.75 + (d.wiggleTimer > 0 ? 0.5 : 0))
+    * (r.driver.perk === "drift" ? 1.28 : 1) * (0.2 + 0.8 * bendAmt);
   d.ot = Math.min(DRIFT_OT_MAX, d.ot + dt * rate * smoothstep(8, 22, speed) * (off ? 0.45 : 1));
   const level = d.ot >= DRIFT_LEVEL_AT[3] ? 3 : d.ot >= DRIFT_LEVEL_AT[2] ? 2 : d.ot >= DRIFT_LEVEL_AT[1] ? 1 : 0;
   if (level > d.level) {

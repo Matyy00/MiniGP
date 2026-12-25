@@ -19,6 +19,8 @@ export class PodiumView implements GameView {
   private cars: CarModel[] = [];
   private confetti: Confetti;
   private spray = new ParticleSystem(700, false);
+  /** lśniące kropelki szampana — additive, więc bloom robi z nich złotą chmurę */
+  private fizz = new ParticleSystem(600, true);
   private post = defaultPost();
   private time = 0;
   private width = 1280;
@@ -68,7 +70,7 @@ export class PodiumView implements GameView {
       this.scene.add(car.root);
     });
     this.confetti = new Confetti(new THREE.Vector3(0, 0, 1), 12);
-    this.scene.add(this.confetti.mesh, this.spray.points);
+    this.scene.add(this.confetti.mesh, this.spray.points, this.fizz.points);
     this.camera.position.set(0, 7, 22);
   }
 
@@ -88,19 +90,29 @@ export class PodiumView implements GameView {
       c.update(dt, { speed: 0, steer: Math.sin(this.time + i) * 0.5, drift: 0, accel: 0, bounce: 0, boost: false, braking: false, halo: false, time: this.time, hop: 0 }),
     );
     this.confetti.update(dt, this.time);
-    // fontanny szampana
+    // fontanny szampana: mgiełka + lśniące kropelki (HDR) i iskry
     if (this.figures.length && this.time > 0.8) {
       for (const [i, dir] of [[0, 1], [0, -1], [1, 1], [2, -1]] as const) {
         const f = this.figures[i];
         if (!f || (i > 0 && this.time % 4 < 2)) continue;
+        const bx = f.root.position.x + dir * 0.65;
+        const by = f.root.position.y + 2.05;
+        const bz = f.root.position.z + 0.15;
         for (let k = 0; k < 2; k++)
-          this.spray.emit(f.root.position.x + dir * 0.65, f.root.position.y + 2.05, f.root.position.z + 0.15, {
+          this.spray.emit(bx, by, bz, {
             vx: dir * (0.8 + Math.random() * 1.8), vy: 3 + Math.random() * 2.2, vz: (Math.random() - 0.3) * 1.6,
             life: 0.85, size: 0.1 + Math.random() * 0.1, color: [1.1, 0.95, 0.6], alpha: 0.9, gravity: 9,
+          });
+        for (let k = 0; k < 3; k++)
+          this.fizz.emit(bx, by, bz, {
+            vx: dir * (0.6 + Math.random() * 2.6), vy: 3.4 + Math.random() * 3.4, vz: (Math.random() - 0.35) * 2.2,
+            life: 0.5 + Math.random() * 0.45, size: 0.055 + Math.random() * 0.06,
+            color: [4.6, 3.5, 1.4], alpha: 1, gravity: 9.5, drag: 0.4, streak: true,
           });
       }
     }
     this.spray.update(dt);
+    this.fizz.update(dt);
     this.post.focus = this.camera.position.distanceTo(new THREE.Vector3(0, 2, 1));
     this.post.range = 6;
     this.post.dof = 1;
@@ -117,7 +129,9 @@ export class PodiumView implements GameView {
     this.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.spray.setScale(pixelHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    const scale = pixelHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    this.spray.setScale(scale);
+    this.fizz.setScale(scale);
   }
 
   dispose() {
@@ -125,6 +139,7 @@ export class PodiumView implements GameView {
     this.cars.forEach((c) => c.dispose());
     this.confetti.dispose();
     this.spray.dispose();
+    this.fizz.dispose();
     disposeScene(this.scene);
   }
 }

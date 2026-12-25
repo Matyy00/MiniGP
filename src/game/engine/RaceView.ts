@@ -329,7 +329,7 @@ export class RaceView implements GameView {
         let scale = 1;
         if (e.ai && !attract) {
           // lekka "guma": rywale trzymają się w kontakcie z graczem
-          scale = [0.91, 0.968, 1.005][this.config.cls] * clamp(1 + (p.progress - e.r.progress) / 900, 0.93, 1.09) * (0.55 + e.ai.skill * 0.46);
+          scale = [0.916, 0.973, 1.009][this.config.cls] * clamp(1 + (p.progress - e.r.progress) / 900, 0.93, 1.09) * (0.58 + e.ai.skill * 0.45);
         } else if (e.r.finished) scale = 0.7;
         else if (attract) scale = 0.86 + (e.r.id % 4) * 0.02;
         if (k !== 0) e.lastInput.driftPressed = e.lastInput.otPressed = false;
@@ -545,18 +545,36 @@ export class RaceView implements GameView {
           this.smoke.emit(q.x, q.y, q.z, { vx: rand(4), vz: rand(4), vy: 2 + Math.random() * 2, life: 0.6, size: 0.55, grow: 2.2, color: [dust.r, dust.g, dust.b], alpha: 0.75, gravity: 6, drag: 1.5 });
         }
       }
-      if (r.champagne > 3.95) {
-        const q = world(rand(1.3), 1.6, 0);
-        this.smoke.emit(q.x, q.y, q.z, {
-          vx: r.vx * 0.85 + rand(4), vz: r.vz * 0.85 + rand(4), vy: Math.random() * 4,
-          life: 0.43, size: 0.33, grow: 1.1, color: [1.2, 0.87, 0.31], alpha: 0.8, gravity: 12,
-        });
+      if (r.champagne > 2.2) {
+        // Szampan: strumień drobnych, lśniących kropli z butelki (additive +
+        // bloom), mgiełka pyłu i złote iskry opadające na asfalt.
+        const f = smoothstep(2.2, 4.15, r.champagne);
+        const q = world(0.62, 1.78, 0.05);
+        for (let k = 0; k < 3; k++)
+          this.sparks.emit(q.x, q.y, q.z, {
+            vx: r.vx * 0.92 + rand(5.5) + 2.1 * f, vy: 4.2 + Math.random() * 6.4 * f, vz: r.vz * 0.92 + rand(5.5),
+            life: 0.3 + Math.random() * 0.34, size: 0.08 + Math.random() * 0.09,
+            color: [4.3, 3.15, 1.15], alpha: 1, gravity: 10, drag: 0.35, streak: true,
+          });
+        if (Math.random() < 0.7) {
+          const m = world(0.55 + rand(0.45), 1.72, 0);
+          this.smoke.emit(m.x, m.y, m.z, {
+            vx: r.vx * 0.7 + rand(2.4), vz: r.vz * 0.7 + rand(2.4), vy: 1.1 + Math.random() * 1.8,
+            life: 0.5, size: 0.4, grow: 2.7, color: [1.55, 1.22, 0.6], alpha: 0.3, gravity: 3, drag: 1.4,
+          });
+        }
       }
       if (r.boosting && Math.random() < 0.5) {
         const q = world(rand(0.1), 0.64, -3.3);
         this.sparks.emit(q.x, q.y, q.z, {
           vx: r.vx * 0.7 + rand(3), vz: r.vz * 0.7 + rand(3), vy: rand(2), life: 0.22, size: 0.31, streak: true,
           color: r.ot.active > 0 ? [0.3, 1.4, 4] : [4, 1.4, 0.2],
+        });
+        // gorący rdzeń płomienia – mocno HDR, żeby bloom zrobił aureolę
+        const c = world(rand(0.12), 0.66, -3.45);
+        this.sparks.emit(c.x, c.y, c.z, {
+          vx: r.vx * 0.6 + rand(1.6), vz: r.vz * 0.6 + rand(1.6), vy: rand(1.4), life: 0.13,
+          size: 1.05, alpha: 0.6, color: r.ot.active > 0 ? [0.55, 1.9, 5.6] : [5.6, 2.0, 0.28],
         });
       }
       if (r.isPlayer && r.slipstream > 0.2) {

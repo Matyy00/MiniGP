@@ -171,9 +171,17 @@
 .track-body { display: flex; flex: 1; gap: 3vw; min-height: 0; }
 .track-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(108px, 1fr));
+  /* 13 torów nie mieści się w dwóch rzędach — wiersze muszą mieć własną
+     wysokość, inaczej trzeci rząd zapada się do zera i nie ma czego przewijać */
+  grid-template-rows: none;
+  grid-auto-rows: minmax(clamp(84px, 13.5vh, 150px), 1fr);
+  align-content: start;
+  scroll-padding-block: 4px;
   gap: clamp(9px, 1vw, 18px);
 }
+.track-grid::-webkit-scrollbar { width: 9px; }
+.track-grid::-webkit-scrollbar-thumb { border-radius: 999px; background: #9bb9e666; }
+.track-grid::-webkit-scrollbar-thumb:hover { background: #b9d2f7aa; }
 .gp-tile {
   container-type: inline-size;
   position: relative;
@@ -258,7 +266,7 @@
   .race-options button { font-size: clamp(11px, 3vw, 17px); padding: .35em .52em; }
   .race-options span { flex-basis: 100%; margin: 0; letter-spacing: .04em; }
   .track-body { flex-direction: column; gap: 2.3vh; }
-  .track-grid { grid-template-columns: repeat(3, minmax(0,1fr)); grid-template-rows: none; grid-auto-rows: minmax(105px, 1fr); }
+  .track-grid { grid-template-columns: repeat(3, minmax(0,1fr)); grid-template-rows: none; grid-auto-rows: minmax(96px, 1fr); }
   .gp-tile span { font-size: min(11.7cqw, 1.68vh); top: 72%; }
   .gp-tile div { bottom: 5%; }
   .gp-tile div svg { width: min(2.3vw, 1.25vh); }
@@ -287,7 +295,7 @@
   .garage-stack .gp-button, .track-picker .gp-button { font-size: 14px !important; }
   .gp-tile span { font-size: min(11.7cqw, 3vh); }
   .track-picker { gap: 2.1vh; }
-  .track-grid { grid-template-rows: repeat(2,minmax(80px,1fr)); }
+  .track-grid { grid-auto-rows: minmax(76px, 1fr); }
   .race-options span { font-size: 10px; }
   .race-options button { font-size: 12px; padding: .24em .48em; }
 }

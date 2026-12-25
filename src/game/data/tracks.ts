@@ -46,6 +46,8 @@ export interface TrackDef {
   theme: Theme;
   elevation: [number, number][];
   bridge?: { at: number; height: number };
+  /** drugi, wyniesiony wiadukt — dla skrzyżowania typu ósemka (Suzuka) */
+  crossover?: { at: number; height: number };
   tunnel?: [number, number];
   water?: [number, number][][];
   items: number[];
@@ -181,6 +183,8 @@ export const TRACKS: TrackDef[] = [
     }),
     elevation: [[0, 2], [0.15, -1.5], [0.3, 0], [0.41, 2], [0.55, 5], [0.68, 4], [0.8, 2], [0.92, 3]],
     bridge: { at: 0.8024, height: 7.5 },
+    // druga nitka ósemki przechodzi wiaduktem nad pierwszą
+    crossover: { at: 0.588, height: 6.4 },
     items: [0.17, 0.33, 0.62, 0.9], boosts: [0.75, 0.97],
     grandstands: [[0.0, 1], [0.965, 1], [0.08, -1]],
     landmarks: [

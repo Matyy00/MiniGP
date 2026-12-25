@@ -548,9 +548,13 @@ export class CarModel {
     this.shadow.position.y = 0.068 - a.hop;
     this.spill.visible = a.braking || a.boost;
     if (this.spill.visible) {
-      this.spill.position.set(0, this.shadow.position.y + 0.05, a.boost ? -3.7 : -2.25);
-      this.spill.material.color.set(a.ot ? "#1788ff" : a.boost ? "#ff7414" : "#ff1610");
-      this.spill.material.opacity = a.boost ? 0.33 : 0.14;
+      this.spill.position.set(0, this.shadow.position.y + 0.05, a.boost ? -3.9 : -2.25);
+      // kolory ponad 1.0 – dopiero one dają prawdziwą poświatę w bloomie
+      if (a.ot) this.spill.material.color.setRGB(0.12, 0.72, 3.1);
+      else if (a.boost) this.spill.material.color.setRGB(3.1, 1.05, 0.16);
+      else this.spill.material.color.setRGB(1.6, 0.13, 0.09);
+      this.spill.material.opacity = a.boost ? 0.52 : 0.18;
+      this.spill.scale.set(a.boost ? 1.35 : 1, a.boost ? 1.9 : 1, 1);
     }
     const blink = a.boost || a.braking ? (Math.sin(a.time * 30) > 0 ? 6 : 0.6) : 0.9;
     (this.rain.material as THREE.MeshBasicMaterial).color.setRGB(blink, blink * 0.04, blink * 0.04);

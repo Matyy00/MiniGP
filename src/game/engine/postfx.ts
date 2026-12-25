@@ -59,7 +59,7 @@ const BLUR = /* glsl */ `
 `;
 
 const COMPOSITE = /* glsl */ `
-  uniform sampler2D tScene, tBlur, tBloom, tDepth;
+  uniform sampler2D tScene, tBlur, tBloom, tBloomWide, tDepth;
   uniform float near, far, focus, range, dof, bloom, speed, saturation, vignette, flash, time;
   uniform float aspect, splash;
   uniform mat4 invProj, camMatrix;
@@ -132,7 +132,9 @@ const COMPOSITE = /* glsl */ `
       col += vec3(0.75, 0.9, 1.0) * line * thin * smoothstep(0.5, 1.05, r) * speed * 0.55;
     }
 
+    // dwuwarstwowy bloom: ciasna poświata + szeroka aureola (efekty HDR)
     col += texture2D(tBloom, uv).rgb * bloom;
+    col += texture2D(tBloomWide, uv).rgb * bloom * 0.62;
     if (splash > 0.0) {
       vec2 d = vec2(0.0035, 0.005) * splash;
       vec3 smear = texture2D(tScene, uv + d).rgb + texture2D(tScene, uv - d).rgb;
@@ -162,6 +164,8 @@ export class PostFX {
   private halfB: THREE.WebGLRenderTarget;
   private qA: THREE.WebGLRenderTarget;
   private qB: THREE.WebGLRenderTarget;
+  private wideA: THREE.WebGLRenderTarget;
+  private wideB: THREE.WebGLRenderTarget;
   private quad: THREE.Mesh;
   private quadScene = new THREE.Scene();
   private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -183,6 +187,9 @@ export class PostFX {
     this.halfB = new THREE.WebGLRenderTarget(2, 2, opts);
     this.qA = new THREE.WebGLRenderTarget(1, 1, opts);
     this.qB = new THREE.WebGLRenderTarget(1, 1, opts);
+    // 1/8 rozdzielczości: tania, szeroka aureola wokół najjaśniejszych pikseli
+    this.wideA = new THREE.WebGLRenderTarget(1, 1, opts);
+    this.wideB = new THREE.WebGLRenderTarget(1, 1, opts);
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -192,7 +199,7 @@ export class PostFX {
     this.copy = mat(COPY, { tMap: { value: null }, threshold: { value: 0 } });
     this.blur = mat(BLUR, { tMap: { value: null }, dir: { value: new THREE.Vector2() } });
     this.composite = mat(COMPOSITE, {
-      tScene: { value: null }, tBlur: { value: null }, tBloom: { value: null }, tDepth: { value: null },
+      tScene: { value: null }, tBlur: { value: null }, tBloom: { value: null }, tBloomWide: { value: null }, tDepth: { value: null },
       near: { value: 0.3 }, far: { value: 3000 }, focus: { value: 10 }, range: { value: 40 }, dof: { value: 1 },
       bloom: { value: 0.7 }, speed: { value: 0 }, saturation: { value: 1.1 }, vignette: { value: 0.3 },
       flash: { value: 0 }, splash: { value: 0 }, time: { value: 0 }, aspect: { value: 1.7 },
@@ -207,7 +214,7 @@ export class PostFX {
   }
 
   useLdr() {
-    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.qA, this.qB]) rt.texture.type = THREE.UnsignedByteType;
+    for (const rt of [this.sceneRT, this.halfA, this.halfB, this.qA, this.qB, this.wideA, this.wideB]) rt.texture.type = THREE.UnsignedByteType;
     this.setQuality(false);
   }
 
@@ -228,6 +235,8 @@ export class PostFX {
     this.halfB.setSize(this.w >> 1, this.h >> 1);
     this.qA.setSize(this.w >> 2, this.h >> 2);
     this.qB.setSize(this.w >> 2, this.h >> 2);
+    this.wideA.setSize(this.w >> 3, this.h >> 3);
+    this.wideB.setSize(this.w >> 3, this.h >> 3);
   }
 
   private pass(r: THREE.WebGLRenderer, material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
@@ -258,10 +267,16 @@ export class PostFX {
       this.pass(r, this.copy, this.halfA);
       if (bloom > 0) {
         this.copy.uniforms.tMap.value = this.halfA.texture;
-        this.copy.uniforms.threshold.value = 1.45;
+        this.copy.uniforms.threshold.value = 1.28;
         this.pass(r, this.copy, this.qA);
         this.blurPass(r, this.qA, this.qB, 1);
         this.blurPass(r, this.qA, this.qB, 2.2);
+        // szeroka aureola z nieco niższym progiem — daje miękkie, filmowe halo
+        this.copy.uniforms.tMap.value = this.halfA.texture;
+        this.copy.uniforms.threshold.value = 1.05;
+        this.pass(r, this.copy, this.wideA);
+        this.blurPass(r, this.wideA, this.wideB, 1.6);
+        this.blurPass(r, this.wideA, this.wideB, 3.1);
       }
       if (dof > 0) {
         this.blurPass(r, this.halfA, this.halfB, 1);
@@ -272,6 +287,7 @@ export class PostFX {
     u.tDepth.value = this.sceneRT.depthTexture;
     u.tBlur.value = this.halfA.texture;
     u.tBloom.value = this.qA.texture;
+    u.tBloomWide.value = this.wideA.texture;
     u.near.value = camera.near;
     u.far.value = camera.far;
     u.focus.value = p.focus;
@@ -300,7 +316,7 @@ export class PostFX {
   }
 
   dispose() {
-    [this.sceneRT, this.halfA, this.halfB, this.qA, this.qB].forEach((t) => t.dispose());
+    [this.sceneRT, this.halfA, this.halfB, this.qA, this.qB, this.wideA, this.wideB].forEach((t) => t.dispose());
     this.sceneRT.depthTexture?.dispose();
     [this.copy, this.blur, this.composite].forEach((m) => m.dispose());
     this.quad.geometry.dispose();

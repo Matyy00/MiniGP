@@ -59,25 +59,26 @@ export class AIDriver {
     const desiredVa = Math.atan2(target.x - r.x, target.z - r.z);
 
     // Planowanie prędkości: przyspieszenie dośrodkowe v = sqrt(aLat * R) = sqrt(aLat / c)
-    const aLatMax = 39 * (0.85 + this.skill * 0.18);
+    const aLatMax = 39.8 * (0.85 + this.skill * 0.18);
     let vmax = r.stats.top * 1.5;
-    const horizon = speed * speed / (2 * 22) + 28;
+    const brakeDecel = 23.2; // hamuje odrobinę później niż wcześniej
+    const horizon = speed * speed / (2 * brakeDecel) + 28;
     for (let d = 0; d < horizon; d += 4) {
       const c = Math.abs(track.curv[mod(r.idx + Math.round(d / track.ds), n)]);
       if (c < 1 / 320) continue;
       const vc = Math.sqrt(aLatMax / c);
-      vmax = Math.min(vmax, Math.sqrt(vc * vc + 2 * 22 * d));
+      vmax = Math.min(vmax, Math.sqrt(vc * vc + 2 * brakeDecel * d));
     }
 
     inp.throttle = speed < vmax ? 1 : 0;
     inp.brake = speed > vmax + 3.5 ? 0.9 : 0;
-    inp.steer = computeSteer(r, desiredVa, r.drift.active ? 1.85 : 2.8);
+    inp.steer = computeSteer(r, desiredVa, r.drift.active ? 1.9 : 2.9);
 
     const curvAt = (dist: number) => track.curv[mod(r.idx + Math.round(dist / track.ds), n)];
     if (!r.drift.active) {
       const c1 = curvAt(14);
       const decentSpot = Math.abs(r.lateral) < track.halfWidth - 1.2;
-      if (Math.abs(c1) > 0.012 && decentSpot && speed > 23 && !r.spin.time && !r.slow && Math.random() < dt * 4 * this.skill) {
+      if (Math.abs(c1) > 0.011 && decentSpot && speed > 23 && !r.spin.time && !r.slow && Math.random() < dt * 4.6 * this.skill) {
         inp.drift = true;
         inp.driftPressed = true;
         inp.steer = Math.sign(c1) * Math.max(0.25, Math.abs(inp.steer));

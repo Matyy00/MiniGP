@@ -190,6 +190,52 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
     group.add(g);
     return { g, x: p.x, z: p.z, i, s };
   };
+  /** Odsuwa obiekt od jezdni, jeśli jego dolna część na nią wchodzi.
+   *  Mierzy realne wierzchołki (nie bounding box) i powtarza korektę, żeby
+   *  poradzić sobie także z obiektami stojącymi przy innym odcinku toru. */
+  const pushOffRoad = (obj: THREE.Object3D, at: number, side: number) => {
+    const v = new THREE.Vector3();
+    for (let iter = 0; iter < 8; iter++) {
+      obj.updateMatrixWorld(true);
+      let worst = Infinity;
+      let wx = 0;
+      let wz = 0;
+      let wj = -1;
+      obj.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const pos = mesh.geometry.getAttribute("position");
+        if (!pos) return;
+        const stride = Math.max(1, Math.floor(pos.count / 700));
+        for (let k = 0; k < pos.count; k += stride) {
+          v.fromBufferAttribute(pos as THREE.BufferAttribute, k).applyMatrix4(mesh.matrixWorld);
+          const near = model.distanceTo(v.x, v.z, 70);
+          if (near.i < 0) continue;
+          const j = near.i;
+          const surf = model.base[j] + model.lift[j];
+          if (v.y < surf - 0.4 || v.y > surf + 2.6) continue;
+          const lat = Math.hypot(model.x[j] - v.x, model.z[j] - v.z) - model.halfWidth;
+          if (lat < worst) { worst = lat; wx = v.x; wz = v.z; wj = j; }
+        }
+      });
+      if (wj < 0 || worst > 0.4) return;
+      let ux = wx - model.x[wj];
+      let uz = wz - model.z[wj];
+      const len = Math.hypot(ux, uz);
+      if (len < 1e-3) {
+        const i = model.idx(at * model.length);
+        ux = model.rx[i] * side;
+        uz = model.rz[i] * side;
+      } else {
+        ux /= len;
+        uz /= len;
+      }
+      const push = 0.8 - worst;
+      obj.position.x += ux * push;
+      obj.position.z += uz * push;
+    }
+  };
+
   /** Obiekt rozpięty nad torem (lokalna oś Z wzdłuż jazdy, X w poprzek). */
   const across = (at: number) => {
     const s = at * model.length;
@@ -241,6 +287,7 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
         return model.clearOf(p.x, p.z, 1) && !model.inWater(p.x, p.z);
       });
       if (!ok) continue;
+      const standBefore = group.children.length;
       const { g, x, z } = beside(at, side, extra);
       excl.push({ x: model.pose(s, side * (bar + extra + 5)).x, z: model.pose(s, side * (bar + extra + 5)).z, r: 20 });
       g.position.y = Math.max(groundHeight(x, z), model.height(s) - 0.4);
@@ -287,12 +334,18 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
       const tex = adTexture();
       tex.wrapS = THREE.RepeatWrapping;
       mesh(banner, adMat, g, 0, 0.35, 0.72, false);
+      // trybuna na łuku nie może wchodzić na asfalt
+      for (const obj of group.children.slice(standBefore)) {
+        obj.name = "grandstand";
+        pushOffRoad(obj, at, side);
+      }
       break;
     }
   });
 
   // ---------------- punkty charakterystyczne
   for (const lm of def.landmarks) {
+    const before = group.children.length;
     switch (lm.type) {
       case "ferris": {
         const { g, x, z } = beside(lm.at, lm.side, lm.dist);
@@ -687,11 +740,18 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
         const m = new THREE.Matrix4();
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.62, 0, 0));
         const one = new THREE.Vector3(1, 1, 1);
+        // panele, które wypadłyby na torze (farma stoi przy dwóch odcinkach),
+        // po prostu pomijamy
+        const cosY = Math.cos(g.rotation.y);
+        const sinY = Math.sin(g.rotation.y);
         let k = 0;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const px = (c - (cols - 1) / 2) * 5.1;
             const pz = (r - (rows - 1) / 2) * 4.3;
+            const wx = g.position.x + px * cosY + pz * sinY;
+            const wz = g.position.z - px * sinY + pz * cosY;
+            if (!model.clearOf(wx, wz, 3) || model.inWater(wx, wz)) continue;
             m.compose(new THREE.Vector3(px, 2.1, pz), q, one);
             panels.setMatrixAt(k, m);
             m.compose(new THREE.Vector3(px + 1.6, 1.15, pz), new THREE.Quaternion(), one);
@@ -699,12 +759,21 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
             k++;
           }
         }
+        panels.count = k;
+        posts.count = k;
         panels.castShadow = true;
         panels.receiveShadow = true;
         panels.instanceMatrix.needsUpdate = true;
         posts.instanceMatrix.needsUpdate = true;
         g.add(panels, posts);
-        mesh(box(2.2, 1.4, 1.2, 0.2), std("#d9dde6", { metalness: 0.4, roughness: 0.5 }), g, -cols * 2.4, 0.7, rows * 2.6);
+        const cabinMat = std("#d9dde6", { metalness: 0.4, roughness: 0.5 });
+        for (const [lx, lz] of [[-cols * 2.4, rows * 2.6], [cols * 2.4, -rows * 2.6], [-cols * 2.4, -rows * 2.6]] as const) {
+          const wx = g.position.x + lx * cosY + lz * sinY;
+          const wz = g.position.z - lx * sinY + lz * cosY;
+          if (!model.clearOf(wx, wz, 3) || model.inWater(wx, wz)) continue;
+          mesh(box(2.2, 1.4, 1.2, 0.2), cabinMat, g, lx, 0.7, lz);
+          break;
+        }
         break;
       }
       case "pagoda": {
@@ -759,6 +828,11 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
         }
         break;
       }
+    }
+    // ozdoba nie może wchodzić na jezdnię
+    for (const obj of group.children.slice(before)) {
+      obj.name = `lm-${lm.type}`;
+      pushOffRoad(obj, lm.at, lm.side);
     }
   }
 
@@ -909,25 +983,26 @@ export function buildScenery(model: TrackModel, groundHeight: (x: number, z: num
       for (const side of [1, -1]) {
         if (rnd() > th.trees.near) continue;
         const bar = side > 0 ? model.barR[i] : model.barL[i];
-        const off = side * (bar + 3 + rnd() * 6.5);
+        // korona drzewa ma teraz realną szerokość, więc trzymamy ją dalej od bandy
+        const off = side * (bar + 5.2 + rnd() * 7.5);
         const x = model.x[i] + model.rx[i] * off + (rnd() - 0.5) * 3;
         const z = model.z[i] + model.rz[i] * off + (rnd() - 0.5) * 3;
         const tun = def.tunnel;
         if (tun && i / model.n > tun[0] - 0.015 && i / model.n < tun[1] + 0.015) continue;
-        if (!free(x, z, 2.8) || model.inWater(x, z) || model.lift[i] > 0.5) continue;
-        put(x, z, 0.86 + rnd() * 0.53);
+        if (!free(x, z, 4.6) || model.inWater(x, z) || model.lift[i] > 0.5) continue;
+        put(x, z, 0.8 + rnd() * 0.42);
       }
     }
     // las w tle
     const margin = 210;
     const area = (maxX - minX + margin * 2) * (maxZ - minZ + margin * 2);
-    const count = Math.min(3000, Math.floor((area / 620) * th.trees.density));
+    const count = Math.min(1500, Math.floor((area / 1150) * th.trees.density));
     for (let k = 0, made = 0; k < count * 2 && made < count; k++) {
       const x = minX - margin + rnd() * (maxX - minX + margin * 2);
       const z = minZ - margin + rnd() * (maxZ - minZ + margin * 2);
       if (fbm(x / 60 + 3, z / 60) < 0.42 && rnd() < 0.8) continue;
-      if (model.inWater(x, z) || !free(x, z, 8)) continue;
-      put(x, z, 0.95 + rnd() * 0.93);
+      if (model.inWater(x, z) || !free(x, z, 10)) continue;
+      put(x, z, 0.9 + rnd() * 0.8);
       made++;
     }
     group.add(grove.build(rnd));

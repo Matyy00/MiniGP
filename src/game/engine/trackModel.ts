@@ -156,13 +156,16 @@ export class TrackModel {
         this.base[i] = sum / 17;
       }
     }
-    const br = this.def.bridge;
-    if (br) {
+    // wiadukty: dekoracyjny most i ewentualne skrzyżowanie w ósemce.
+    // Dwa różne odcinki toru nie mogą leżeć na tej samej wysokości —
+    // jeden z nich musi przechodzić górą.
+    for (const br of [this.def.bridge, this.def.crossover]) {
+      if (!br) continue;
       const center = br.at * this.length;
       for (let i = 0; i < this.n; i++) {
         let d = Math.abs(i * this.ds - center);
         d = Math.min(d, this.length - d);
-        this.lift[i] = br.height * (1 - smoothstep(16, 105, d));
+        this.lift[i] = Math.max(this.lift[i], br.height * (1 - smoothstep(16, 105, d)));
       }
     }
   }
